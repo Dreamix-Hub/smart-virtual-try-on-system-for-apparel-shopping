@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { FREE_TRYONS } from "@/lib/pricing";
 import { ArchFrame } from "./arch-frame";
 import { GarmentImage } from "./garment-image";
 
@@ -24,7 +25,7 @@ export function FinalCta() {
           Your next outfit, tried on tonight.
         </h2>
         <p className="mt-5 max-w-lg text-lg text-muted-foreground">
-          Create a free account and get try-ons on the house. No card needed.
+          Create a free account and get {FREE_TRYONS} try-ons on the house. No card needed.
         </p>
         <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
           <Button asChild variant="accent" size="lg">

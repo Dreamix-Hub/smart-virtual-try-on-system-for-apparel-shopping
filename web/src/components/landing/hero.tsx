@@ -3,6 +3,7 @@ import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { ArchFrame } from "./arch-frame";
+import { FREE_TRYONS } from "@/lib/pricing";
 import { GarmentImage } from "./garment-image";
 
 // Editorial split hero: copy left, an image-led try-on composition right.
@@ -42,7 +43,7 @@ export function Hero() {
             </Button>
           </div>
           <ul className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:gap-6">
-            {["Free try-ons when you sign up", "No card needed", "Prices in rupees"].map((t) => (
+            {[`${FREE_TRYONS} free try-ons when you sign up`, "No card needed", "Prices in rupees"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Check aria-hidden="true" className="size-4 text-success" />
                 {t}

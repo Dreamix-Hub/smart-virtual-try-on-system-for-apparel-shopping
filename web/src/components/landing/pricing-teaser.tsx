@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { FREE_TRYONS } from "@/lib/pricing";
 
-// Pack sizes and prices are not decided yet; the full pricing page is step 1.4.
 const points = [
   { value: "1", label: "credit per try-on" },
   { value: "PKR", label: "prices, local payment methods" },
@@ -24,8 +24,9 @@ export function PricingTeaser() {
               Credit packs, not subscriptions
             </h2>
             <p className="text-lg text-muted-foreground">
-              Start with free try-ons when you sign up. Need more before the
-              wedding? Top up with a credit pack.
+              Start with {FREE_TRYONS} free try-ons when you sign up. Need more
+              before the wedding? Top up with a credit pack. Credits never
+              expire.
             </p>
             <Button asChild variant="link" className="text-base">
               <Link href="/pricing">
