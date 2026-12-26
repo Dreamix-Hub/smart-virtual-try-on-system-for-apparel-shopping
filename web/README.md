@@ -45,4 +45,4 @@ src/
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | Base URL of the FastAPI backend, e.g. `http://127.0.0.1:8000` |
+| `BACKEND_URL` | FastAPI base URL, e.g. `http://127.0.0.1:8000`. Server-side only: the browser calls `/api/*` on this site and Next.js proxies it (see `next.config.ts`), so the backend's session cookie is first-party. `NEXT_PUBLIC_API_BASE_URL` is still read as a fallback. |

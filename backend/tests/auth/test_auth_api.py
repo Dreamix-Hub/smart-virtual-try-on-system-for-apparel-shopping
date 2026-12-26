@@ -120,6 +120,15 @@ async def test_me_requires_a_valid_session(client):
     assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"
 
 
+async def test_session_endpoint_is_200_either_way(client):
+    signed_out = await client.get("/api/auth/session")
+    assert signed_out.status_code == 200 and signed_out.json()["data"] is None
+
+    await signup(client)
+    signed_in = await client.get("/api/auth/session")
+    assert signed_in.status_code == 200 and signed_in.json()["data"]["email"] == "ayesha@example.com"
+
+
 async def test_only_a_hash_of_the_token_is_stored(client, db_session):
     await signup(client)
     token = client.cookies[COOKIE]

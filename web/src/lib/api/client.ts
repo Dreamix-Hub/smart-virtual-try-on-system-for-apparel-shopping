@@ -1,5 +1,3 @@
-import { env } from "@/lib/env";
-
 /**
  * Response envelope used by the FastAPI backend
  * (see backend/common/responses.py).
@@ -19,33 +17,49 @@ export class ApiError extends Error {
 }
 
 /**
- * Calls the backend and unwraps its `{ status, data }` envelope.
+ * Calls the backend from the browser through the same-origin /api proxy and
+ * unwraps its `{ status, data }` envelope. The session cookie travels with it.
  * Throws `ApiError` for error envelopes, non-JSON replies and network failures.
+ * Resolves to `undefined` for 204 No Content.
  */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${env.apiBaseUrl}${path}`, init);
+    response = await fetch(path, {
+      credentials: "same-origin",
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...init?.headers,
+      },
+    });
   } catch {
-    throw new ApiError("Could not reach the server.", "NETWORK_ERROR", 0);
+    throw new ApiError(
+      "Could not reach SENEXA. Check your connection and try again.",
+      "NETWORK_ERROR",
+      0,
+    );
   }
+
+  if (response.status === 204) return undefined as T;
 
   let body: SuccessEnvelope<T> | ErrorEnvelope;
   try {
     body = await response.json();
   } catch {
     throw new ApiError(
-      "The server sent an unexpected response.",
+      "Something went wrong on our side. Please try again.",
       "INVALID_RESPONSE",
       response.status,
     );
   }
 
   if (!response.ok || body.status === false) {
-    const error = body.status === false ? body.error : undefined;
+    const error = "error" in body ? body.error : undefined;
     throw new ApiError(
-      error?.message ?? `Request failed (${response.status}).`,
-      error?.code ?? "HTTP_ERROR",
+      error?.message ?? "Something went wrong. Please try again.",
+      error?.code ?? (response.status === 422 ? "VALIDATION_ERROR" : "HTTP_ERROR"),
       response.status,
     );
   }
