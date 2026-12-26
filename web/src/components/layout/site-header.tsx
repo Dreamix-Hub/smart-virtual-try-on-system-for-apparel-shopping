@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowRight, LogOut, Menu, X } from "lucide-react";
+import { useSession } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { Logo } from "@/components/ui/logo";
+import { displayName, logout } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
 
 // Layout adapted from 21st.dev "Classic Header with Sheet Menu" (ln-dev7/header-17):
@@ -21,7 +23,10 @@ export const mainNav = [
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const session = useSession();
   const [open, setOpen] = React.useState(false);
+  const [loggingOut, setLoggingOut] = React.useState(false);
   const menuId = React.useId();
   const toggleRef = React.useRef<HTMLButtonElement>(null);
 
@@ -40,6 +45,22 @@ export function SiteHeader() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+
+  async function onLogout() {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      // Even if the request fails, show the signed-out state; the cookie is httpOnly
+      // and the server rejects it once the session is gone.
+    }
+    session.setUser(null);
+    setLoggingOut(false);
+    setOpen(false);
+    router.refresh();
+  }
+
+  const user = session.status === "authenticated" ? session.user : null;
 
   const isActive = (href: string) => !href.includes("#") && pathname === href;
 
@@ -76,14 +97,25 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild variant="accent" size="sm" className="px-5">
-            <Link href="/signup">
-              Try free <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
+          {user ? (
+            <>
+              <UserBadge name={displayName(user)} email={user.email} />
+              <Button variant="ghost" size="sm" onClick={onLogout} loading={loggingOut} loadingLabel="Logging out…">
+                <LogOut aria-hidden="true" /> Log out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button asChild variant="accent" size="sm" className="px-5">
+                <Link href="/signup">
+                  Try free <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
 
         <Button
@@ -120,20 +152,47 @@ export function SiteHeader() {
               </li>
             ))}
           </ul>
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-4">
-            <Button asChild variant="secondary">
-              <Link href="/login" onClick={() => setOpen(false)}>
-                Log in
-              </Link>
-            </Button>
-            <Button asChild variant="accent">
-              <Link href="/signup" onClick={() => setOpen(false)}>
-                Try free
-              </Link>
-            </Button>
-          </div>
+          {user ? (
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-4">
+              <UserBadge name={displayName(user)} email={user.email} />
+              <Button variant="secondary" onClick={onLogout} loading={loggingOut} loadingLabel="Logging out…">
+                <LogOut aria-hidden="true" /> Log out
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-4">
+              <Button asChild variant="secondary">
+                <Link href="/login" onClick={() => setOpen(false)}>
+                  Log in
+                </Link>
+              </Button>
+              <Button asChild variant="accent">
+                <Link href="/signup" onClick={() => setOpen(false)}>
+                  Try free
+                </Link>
+              </Button>
+            </div>
+          )}
         </Container>
       </div>
     </header>
+  );
+}
+
+/** Signed-in indicator. Becomes a link to the dashboard in step 2.6. */
+function UserBadge({ name, email }: { name: string; email: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5" title={email}>
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display text-base uppercase text-accent"
+      >
+        {name.charAt(0)}
+      </span>
+      <span className="truncate text-sm text-foreground">
+        <span className="sr-only">Signed in as </span>
+        {name}
+      </span>
+    </span>
   );
 }

@@ -17,6 +17,7 @@ from core.auth import (
     clear_session_cookie,
     client_ip,
     get_current_user,
+    get_optional_user,
     get_session_token,
     set_session_cookie,
 )
@@ -129,3 +130,10 @@ async def logout_all(
 @router.get("/me", response_model=SuccessResponse[UserRead])
 async def me(user: User = Depends(get_current_user)):
     return SuccessResponse(data=UserRead.model_validate(user))
+
+
+@router.get("/session", response_model=SuccessResponse[UserRead | None])
+async def session(user: User | None = Depends(get_optional_user)):
+    """Who is signed in, if anyone. Always 200 (data is null when signed out), so
+    pages can check on load without logging a 401 for every visitor."""
+    return SuccessResponse(data=UserRead.model_validate(user) if user else None)

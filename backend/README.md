@@ -25,6 +25,7 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 | `POST /api/auth/logout` | Ends this session (204). Safe to call when logged out. |
 | `POST /api/auth/logout-all` | Ends every session of the user (204). |
 | `GET /api/auth/me` | The signed-in user, or 401 `NOT_AUTHENTICATED`. |
+| `GET /api/auth/session` | The signed-in user, or `data: null`; always 200. For pages that check on load. |
 
 - Passwords: Argon2id, 8–128 characters, no composition rules. Old hashes are upgraded on login.
 - Rate limits (429 `TOO_MANY_REQUESTS` with `Retry-After`): signup 10/hour per IP; login 10 per 15 min per IP + email, 50 per 15 min per IP. Uses Redis (`RATE_LIMIT_BACKEND=redis`); `memory` is for local dev only.

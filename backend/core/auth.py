@@ -42,15 +42,22 @@ def get_session_token(request: Request) -> str | None:
     return request.cookies.get(settings.session_cookie_name) or None
 
 
-async def get_current_user(request: Request, db: AsyncSession = Depends(get_db)) -> User:
-    """Dependency for protected routes: the signed-in, active user, or 401."""
+async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)) -> User | None:
+    """The signed-in, active user, or None."""
     token = get_session_token(request)
     if not token:
-        raise NotAuthenticatedException()
+        return None
     user_session = await get_active_session(db, token)
     if user_session is None or not user_session.user.is_active:
-        raise NotAuthenticatedException()
+        return None
     return user_session.user
+
+
+async def get_current_user(user: User | None = Depends(get_optional_user)) -> User:
+    """Dependency for protected routes: the signed-in, active user, or 401."""
+    if user is None:
+        raise NotAuthenticatedException()
+    return user
 
 
 def client_ip(request: Request) -> str | None:
