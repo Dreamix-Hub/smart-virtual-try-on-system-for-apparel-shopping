@@ -1,10 +1,24 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.exceptions import register_exception_handlers
+from core.logging_config import logger
+from db.session import engine, get_db
 from routers.tryon import router
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await engine.dispose()  # close pooled Postgres connections on shutdown
+
+
+app = FastAPI(lifespan=lifespan)
 register_exception_handlers(app)
 
 origins = [
@@ -44,4 +58,17 @@ async def health():
     return {
         'message': 'server running.....'
     }
-    
+
+
+@app.get('/health/db')
+async def health_db(db: AsyncSession = Depends(get_db)):
+    """Readiness check: can we reach Postgres?"""
+    try:
+        await db.execute(text('SELECT 1'))
+    except Exception:
+        logger.exception('Database health check failed')
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={'message': 'database unavailable'},
+        )
+    return {'message': 'database ok'}
