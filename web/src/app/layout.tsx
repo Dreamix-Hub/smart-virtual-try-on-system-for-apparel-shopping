@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s · SENEXA",
   },
   description:
-    "See how kurtas, sherwanis and waistcoats look on you before you buy.",
+    "See how kurtas, waistcoats and shalwar kameez look on you before you buy.",
 };
 
 export const viewport: Viewport = {

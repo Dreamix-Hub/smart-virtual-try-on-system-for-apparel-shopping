@@ -43,7 +43,7 @@ export function SiteFooter() {
               <Logo />
             </Link>
             <p className="text-sm text-muted-foreground">
-              Try on kurtas, sherwanis, waistcoats and shalwar kameez from your
+              Try on kurtas, waistcoats and shalwar kameez from your
               phone, before you buy.
             </p>
           </div>

@@ -171,7 +171,7 @@ export default function StyleguidePage() {
                 <CardContent>
                   <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">Body · Jost</p>
                   <p className="mt-3 text-lg">
-                    Upload one photo, pick a sherwani and see the fit in seconds.
+                    Upload one photo, pick a kurta and see the fit in seconds.
                   </p>
                 </CardContent>
               </Card>
@@ -182,7 +182,7 @@ export default function StyleguidePage() {
                   <span className="w-36 shrink-0 text-xs text-muted-foreground">
                     {cls} · {size}
                   </span>
-                  <span className={`${cls} ${family} truncate`}>Kurta, sherwani, waistcoat</span>
+                  <span className={`${cls} ${family} truncate`}>Kurta, waistcoat, shalwar kameez</span>
                 </li>
               ))}
             </ul>
@@ -253,7 +253,7 @@ export default function StyleguidePage() {
                   <div className="flex items-center justify-between gap-3">
                     <CardTitle>
                       <Link href="/" className="after:absolute after:inset-0 focus-visible:outline-none">
-                        Ivory raw-silk sherwani
+                        Plum embroidered kurta
                       </Link>
                     </CardTitle>
                     <Badge variant="accent">New</Badge>
