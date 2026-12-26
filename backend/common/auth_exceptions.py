@@ -56,3 +56,12 @@ class InvalidTokenException(AppException):
             code="INVALID_TOKEN",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class EmailNotVerifiedException(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            msg="Confirm your email to log in. Open the link we sent you, or request a new one.",
+            code="EMAIL_NOT_VERIFIED",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )

@@ -6,20 +6,21 @@ import { ApiError } from "@/lib/api/client";
 import { resendVerificationEmail } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
 
-/** Sends a fresh verification email and reports the outcome next to the button. */
+/** Emails a fresh verification link to `email` and reports the outcome next to the button. */
 export function ResendVerificationButton({
+  email,
   className,
   size = "sm",
-  variant = "accent",
+  variant = "secondary",
   label = "Send a new link",
-}: Pick<ButtonProps, "size" | "variant" | "className"> & { label?: string }) {
+}: Pick<ButtonProps, "size" | "variant" | "className"> & { email: string; label?: string }) {
   const [state, setState] = React.useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = React.useState("");
 
   async function onClick() {
     setState("sending");
     try {
-      await resendVerificationEmail();
+      await resendVerificationEmail(email);
       setState("sent");
       setMessage("Sent. Check your inbox (and spam folder).");
     } catch (error) {

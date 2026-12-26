@@ -6,7 +6,8 @@ from sqlalchemy import select, update
 
 from config import settings
 from db.models import User, UserSession
-from tests.auth.conftest import signup
+from repositories.sessions import create_session
+from tests.auth.conftest import register, signup
 
 pytestmark = pytest.mark.db
 
@@ -17,7 +18,7 @@ PASSWORD = "correct horse battery"
 # --- signup -----------------------------------------------------------------
 
 
-async def test_signup_creates_account_and_signs_in(client, db_session):
+async def test_signup_creates_account_but_does_not_sign_in(client, db_session, outbox):
     response = await signup(client, email="Ayesha@Example.com", full_name="  Ayesha Malik ")
 
     assert response.status_code == 201
@@ -27,15 +28,48 @@ async def test_signup_creates_account_and_signs_in(client, db_session):
     assert data["is_email_verified"] is False
     assert "password_hash" not in data
 
-    set_cookie = response.headers["set-cookie"].lower()
-    assert f"{COOKIE}=" in set_cookie and "httponly" in set_cookie and "samesite=lax" in set_cookie
-
-    me = await client.get("/api/auth/me")
-    assert me.status_code == 200 and me.json()["data"]["email"] == "ayesha@example.com"
+    # No session until the email is confirmed.
+    assert "set-cookie" not in response.headers
+    assert (await client.get("/api/auth/me")).status_code == 401
+    assert [e.to for e in outbox.sent] == ["ayesha@example.com"]
 
     user = (await db_session.execute(select(User))).scalar_one()
     assert user.password_hash.startswith("$argon2id$")
+    assert user.last_login_at is None
+
+
+async def test_confirming_the_email_signs_in(client, db_session, outbox):
+    response = await register(client, outbox)
+
+    set_cookie = response.headers["set-cookie"].lower()
+    assert f"{COOKIE}=" in set_cookie and "httponly" in set_cookie and "samesite=lax" in set_cookie
+    me = await client.get("/api/auth/me")
+    assert me.status_code == 200 and me.json()["data"]["is_email_verified"] is True
+    user = (await db_session.execute(select(User))).scalar_one()
     assert user.last_login_at is not None
+
+
+async def test_unverified_account_cannot_log_in(client):
+    await signup(client)
+
+    wrong = await client.post("/api/auth/login", json={"email": "ayesha@example.com", "password": "nope-nope"})
+    assert wrong.status_code == 401  # wrong password: no hint about the account state
+
+    right = await client.post("/api/auth/login", json={"email": "ayesha@example.com", "password": PASSWORD})
+    assert right.status_code == 403
+    assert right.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
+    assert "set-cookie" not in right.headers
+
+
+async def test_existing_session_of_unverified_account_is_ignored(client, db_session):
+    """Sessions created before verification was required must not grant access."""
+    await signup(client)
+    user = (await db_session.execute(select(User))).scalar_one()
+    token, _ = await create_session(db_session, user, ttl=timedelta(days=1))
+    client.cookies.set(COOKIE, token)
+
+    assert (await client.get("/api/auth/me")).status_code == 401
+    assert (await client.get("/api/auth/session")).json()["data"] is None
 
 
 async def test_signup_rejects_existing_email_in_any_case(client):
@@ -62,8 +96,8 @@ async def test_signup_validates_input(client, payload):
 # --- login ------------------------------------------------------------------
 
 
-async def test_login_with_correct_password(client, make_client):
-    await signup(client)
+async def test_login_with_correct_password(client, make_client, outbox):
+    await register(client, outbox)
     browser = make_client()
 
     response = await browser.post("/api/auth/login", json={"email": " AYESHA@example.com", "password": PASSWORD})
@@ -94,8 +128,8 @@ async def test_google_only_account_cannot_log_in_with_a_password(client, db_sess
     assert response.status_code == 401
 
 
-async def test_disabled_account(client, db_session):
-    await signup(client)
+async def test_disabled_account(client, db_session, outbox):
+    await register(client, outbox)
     await db_session.execute(update(User).values(is_active=False))
 
     # Existing session stops working.
@@ -120,17 +154,17 @@ async def test_me_requires_a_valid_session(client):
     assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"
 
 
-async def test_session_endpoint_is_200_either_way(client):
+async def test_session_endpoint_is_200_either_way(client, outbox):
     signed_out = await client.get("/api/auth/session")
     assert signed_out.status_code == 200 and signed_out.json()["data"] is None
 
-    await signup(client)
+    await register(client, outbox)
     signed_in = await client.get("/api/auth/session")
     assert signed_in.status_code == 200 and signed_in.json()["data"]["email"] == "ayesha@example.com"
 
 
-async def test_only_a_hash_of_the_token_is_stored(client, db_session):
-    await signup(client)
+async def test_only_a_hash_of_the_token_is_stored(client, db_session, outbox):
+    await register(client, outbox)
     token = client.cookies[COOKIE]
     row = (await db_session.execute(select(UserSession))).scalar_one()
 
@@ -138,16 +172,16 @@ async def test_only_a_hash_of_the_token_is_stored(client, db_session):
     assert row.token_hash == hashlib.sha256(token.encode()).hexdigest()
 
 
-async def test_expired_session_is_rejected(client, db_session):
-    await signup(client)
+async def test_expired_session_is_rejected(client, db_session, outbox):
+    await register(client, outbox)
     await db_session.execute(
         update(UserSession).values(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
     )
     assert (await client.get("/api/auth/me")).status_code == 401
 
 
-async def test_logout_revokes_the_session_server_side(client):
-    await signup(client)
+async def test_logout_revokes_the_session_server_side(client, outbox):
+    await register(client, outbox)
     token = client.cookies[COOKIE]
 
     response = await client.post("/api/auth/logout")
@@ -163,8 +197,8 @@ async def test_logout_when_not_logged_in_is_harmless(client):
     assert (await client.post("/api/auth/logout")).status_code == 204
 
 
-async def test_logout_all_ends_every_session(client, make_client):
-    await signup(client)
+async def test_logout_all_ends_every_session(client, make_client, outbox):
+    await register(client, outbox)
     phone = make_client()
     await phone.post("/api/auth/login", json={"email": "ayesha@example.com", "password": PASSWORD})
     assert (await phone.get("/api/auth/me")).status_code == 200
@@ -173,9 +207,9 @@ async def test_logout_all_ends_every_session(client, make_client):
     assert (await phone.get("/api/auth/me")).status_code == 401
 
 
-async def test_cookie_is_secure_when_configured(client, monkeypatch):
+async def test_cookie_is_secure_when_configured(client, monkeypatch, outbox):
     monkeypatch.setattr(settings, "session_cookie_secure", True)
-    response = await signup(client)
+    response = await register(client, outbox)
     assert "secure" in response.headers["set-cookie"].lower()
 
 

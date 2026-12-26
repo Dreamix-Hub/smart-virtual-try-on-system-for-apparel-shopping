@@ -18,13 +18,5 @@ export default async function SignupPage({
   const next = safeNextPath((await searchParams).next);
   if (await getCurrentUser()) redirect(next);
 
-  return (
-    <>
-      <h1 className="font-display text-4xl text-foreground">Create your account</h1>
-      <p className="mb-8 mt-2 text-muted-foreground">
-        Get {FREE_TRYONS} free try-ons. No card needed.
-      </p>
-      <SignupForm next={next} />
-    </>
-  );
+  return <SignupForm next={next} />;
 }
