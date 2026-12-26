@@ -25,6 +25,9 @@ for key, value in {
     "ML_SERVICE_URL": "http://localhost:9999",
 }.items():
     os.environ.setdefault(key, value)
+# Plain-http test client, and per-process rate limits (no Redis needed).
+os.environ["SESSION_COOKIE_SECURE"] = "false"
+os.environ["RATE_LIMIT_BACKEND"] = "memory"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql+asyncpg://unused@localhost/unused"
 
 
