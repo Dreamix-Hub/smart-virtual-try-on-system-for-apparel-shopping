@@ -1,4 +1,5 @@
-"""Email + password accounts (step 2.2). Google sign-in and email verification come later."""
+"""Email + password accounts, email verification and password reset. Google sign-in is in
+routers/google_auth.py."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -49,6 +50,7 @@ from services.email import (
     send_safely,
     verification_email,
 )
+from services.google_oauth import is_configured as google_is_configured
 from services.passwords import hash_password, needs_rehash, verify_password
 from services.rate_limit import RateLimiter, get_rate_limiter
 
@@ -167,6 +169,12 @@ async def logout_all(
 @router.get("/me", response_model=SuccessResponse[UserRead])
 async def me(user: User = Depends(get_current_user)):
     return SuccessResponse(data=UserRead.model_validate(user))
+
+
+@router.get("/providers", response_model=SuccessResponse[dict[str, bool]])
+async def providers():
+    """Which sign-in methods are switched on, so the website shows only those buttons."""
+    return SuccessResponse(data={"password": True, "google": google_is_configured()})
 
 
 @router.get("/session", response_model=SuccessResponse[UserRead | None])
