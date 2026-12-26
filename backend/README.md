@@ -14,6 +14,23 @@ uv run fastapi dev main.py    # http://localhost:8000, docs at /docs
 
 Health checks: `GET /health` (process up) and `GET /health/db` (Postgres reachable, 503 if not).
 
+## Auth (email + password)
+
+Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cookie (`senexa_session`, 30 days) holding a random token. The browser frontend should call the API through a same-site proxy (Next.js rewrites) so the cookie is first-party.
+
+| Endpoint | What it does |
+|----------|--------------|
+| `POST /api/auth/signup` | `{email, password, full_name?}` → 201 with the user, signed in. 409 `EMAIL_ALREADY_REGISTERED`. |
+| `POST /api/auth/login` | `{email, password}` → 200 with the user, signed in. 401 `INVALID_CREDENTIALS` (same for unknown email and wrong password), 403 `ACCOUNT_DISABLED`. |
+| `POST /api/auth/logout` | Ends this session (204). Safe to call when logged out. |
+| `POST /api/auth/logout-all` | Ends every session of the user (204). |
+| `GET /api/auth/me` | The signed-in user, or 401 `NOT_AUTHENTICATED`. |
+
+- Passwords: Argon2id, 8–128 characters, no composition rules. Old hashes are upgraded on login.
+- Rate limits (429 `TOO_MANY_REQUESTS` with `Retry-After`): signup 10/hour per IP; login 10 per 15 min per IP + email, 50 per 15 min per IP. Uses Redis (`RATE_LIMIT_BACKEND=redis`); `memory` is for local dev only.
+- Protect a route with `user: User = Depends(get_current_user)` from `core/auth.py`.
+- Behind a reverse proxy, run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy ip>` so rate limits see the real client IP.
+
 ## Database
 
 - SQLAlchemy 2 (async, asyncpg) with Alembic migrations in `migrations/`.
@@ -27,6 +44,7 @@ Health checks: `GET /health` (process up) and `GET /health/db` (Postgres reachab
 | Table   | Purpose |
 |---------|---------|
 | `users` | One account for the website and the developer API. Email is stored lower-case and unique. `password_hash` is empty for Google-only accounts; `email_verified_at` is empty until verified. |
+| `sessions` | Signed-in browsers. Stores only a SHA-256 of the cookie token, with expiry, user agent and IP. Deleting a row logs that browser out. |
 
 ### Changing the schema
 
