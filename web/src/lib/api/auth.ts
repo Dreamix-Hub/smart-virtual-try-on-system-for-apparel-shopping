@@ -7,6 +7,9 @@ export type User = {
   full_name: string | null;
   is_email_verified: boolean;
   is_active: boolean;
+  /** false for accounts that only sign in with Google. */
+  has_password: boolean;
+  google_linked: boolean;
   created_at: string;
 };
 
@@ -60,4 +63,17 @@ export function resetPassword(token: string, password: string) {
     method: "POST",
     body: JSON.stringify({ token, password }),
   });
+}
+
+export function updateProfile(input: { full_name: string | null }) {
+  return apiFetch<User>("/api/auth/me", { method: "PATCH", body: JSON.stringify(input) });
+}
+
+export function changePassword(input: { current_password: string; new_password: string }) {
+  return apiFetch<void>("/api/auth/change-password", { method: "POST", body: JSON.stringify(input) });
+}
+
+/** Ends every session of this account, including this one. */
+export function logoutEverywhere() {
+  return apiFetch<void>("/api/auth/logout-all", { method: "POST" });
 }

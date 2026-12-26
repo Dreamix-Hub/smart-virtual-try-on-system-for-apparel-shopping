@@ -65,3 +65,24 @@ class EmailNotVerifiedException(AppException):
             code="EMAIL_NOT_VERIFIED",
             status_code=status.HTTP_403_FORBIDDEN,
         )
+
+
+class WrongPasswordException(AppException):
+    """Re-authentication failed (e.g. current password when changing it). Not a 401: the
+    session itself is still fine."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            msg="Your current password is incorrect.",
+            code="WRONG_PASSWORD",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class NoPasswordException(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            msg="This account has no password yet (it signs in with Google). Use \"Forgot password\" to add one.",
+            code="NO_PASSWORD",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )

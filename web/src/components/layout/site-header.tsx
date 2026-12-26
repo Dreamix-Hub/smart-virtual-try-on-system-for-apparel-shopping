@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, LogOut, Menu, X } from "lucide-react";
+import { ArrowRight, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { useSession } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
@@ -100,6 +100,11 @@ export function SiteHeader() {
           {user ? (
             <>
               <UserBadge name={displayName(user)} email={user.email} />
+              <Button asChild variant="secondary" size="sm">
+                <Link href="/dashboard">
+                  <LayoutDashboard aria-hidden="true" /> Dashboard
+                </Link>
+              </Button>
               <Button variant="ghost" size="sm" onClick={onLogout} loading={loggingOut} loadingLabel="Logging out…">
                 <LogOut aria-hidden="true" /> Log out
               </Button>
@@ -153,11 +158,18 @@ export function SiteHeader() {
             ))}
           </ul>
           {user ? (
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-4">
+            <div className="mt-3 flex flex-col gap-3 border-t border-border pt-4">
               <UserBadge name={displayName(user)} email={user.email} />
-              <Button variant="secondary" onClick={onLogout} loading={loggingOut} loadingLabel="Logging out…">
-                <LogOut aria-hidden="true" /> Log out
-              </Button>
+              <div className="grid grid-cols-2 gap-3">
+                <Button asChild variant="accent">
+                  <Link href="/dashboard" onClick={() => setOpen(false)}>
+                    <LayoutDashboard aria-hidden="true" /> Dashboard
+                  </Link>
+                </Button>
+                <Button variant="secondary" onClick={onLogout} loading={loggingOut} loadingLabel="Logging out…">
+                  <LogOut aria-hidden="true" /> Log out
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-4">
@@ -179,7 +191,7 @@ export function SiteHeader() {
   );
 }
 
-/** Signed-in indicator. Becomes a link to the dashboard in step 2.6. */
+/** Signed-in indicator (name and initial). */
 function UserBadge({ name, email }: { name: string; email: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5" title={email}>

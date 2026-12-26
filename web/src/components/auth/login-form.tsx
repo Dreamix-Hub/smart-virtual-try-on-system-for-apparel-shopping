@@ -8,6 +8,7 @@ import { Field, FieldError, Label } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
 import { login } from "@/lib/api/auth";
+import { withNext } from "@/lib/safe-redirect";
 import { FormAlert } from "./form-alert";
 import { GoogleSignIn } from "./google-sign-in";
 import { PasswordInput } from "./password-input";
@@ -123,7 +124,7 @@ export function LoginForm({
         <p className="text-center text-sm text-muted-foreground">
           New to SENEXA?{" "}
           <Link
-            href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
+            href={withNext("/signup", next)}
             className="font-medium text-accent underline underline-offset-4"
           >
             Create a free account

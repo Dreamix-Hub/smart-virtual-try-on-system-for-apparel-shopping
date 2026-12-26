@@ -62,7 +62,7 @@ export function VerifyEmail({ token }: { token: string }) {
           Welcome, {displayName(state.user)}. Your account is active and you&apos;re signed in.
         </p>
         <Button asChild variant="accent" size="lg" className="mt-2">
-          <Link href="/">Continue</Link>
+          <Link href="/dashboard">Go to your dashboard</Link>
         </Button>
       </div>
     );
