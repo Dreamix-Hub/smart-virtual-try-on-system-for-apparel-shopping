@@ -2,21 +2,20 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldHint, Label } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
+import { FREE_TRYONS } from "@/lib/pricing";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, signup } from "@/lib/api/auth";
 import { FormAlert } from "./form-alert";
+import { CheckInbox } from "./check-inbox";
 import { PasswordInput } from "./password-input";
-import { useSession } from "./session-provider";
 
 type Errors = { email?: React.ReactNode; password?: string; form?: string };
 
 export function SignupForm({ next }: { next: string }) {
-  const router = useRouter();
-  const { setUser } = useSession();
+  const [sentTo, setSentTo] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Errors>({});
   const [submitting, setSubmitting] = React.useState(false);
   const alertRef = React.useRef<HTMLDivElement>(null);
@@ -52,9 +51,7 @@ export function SignupForm({ next }: { next: string }) {
     setSubmitting(true);
     try {
       const user = await signup({ email, password, full_name: fullName || undefined });
-      setUser(user);
-      router.replace(next);
-      router.refresh();
+      setSentTo(user.email);
     } catch (error) {
       setSubmitting(false);
       if (error instanceof ApiError && error.code === "EMAIL_ALREADY_REGISTERED") {
@@ -77,7 +74,12 @@ export function SignupForm({ next }: { next: string }) {
     }
   }
 
+  if (sentTo) return <CheckInbox email={sentTo} onStartAgain={() => setSentTo(null)} />;
+
   return (
+    <>
+    <h1 className="font-display text-4xl text-foreground">Create your account</h1>
+    <p className="mb-8 mt-2 text-muted-foreground">Get {FREE_TRYONS} free try-ons. No card needed.</p>
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
       {errors.form && <FormAlert ref={alertRef}>{errors.form}</FormAlert>}
 
@@ -116,5 +118,6 @@ export function SignupForm({ next }: { next: string }) {
         </Link>
       </p>
     </form>
+    </>
   );
 }

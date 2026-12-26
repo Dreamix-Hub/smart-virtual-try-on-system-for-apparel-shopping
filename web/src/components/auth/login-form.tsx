@@ -10,9 +10,10 @@ import { ApiError } from "@/lib/api/client";
 import { login } from "@/lib/api/auth";
 import { FormAlert } from "./form-alert";
 import { PasswordInput } from "./password-input";
+import { ResendVerificationButton } from "./resend-verification-button";
 import { useSession } from "./session-provider";
 
-type Errors = { email?: string; password?: string; form?: string };
+type Errors = { email?: string; password?: string; form?: string; unverifiedEmail?: string };
 
 export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   const router = useRouter();
@@ -53,6 +54,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
       setSubmitting(false);
       setErrors({
         form: error instanceof ApiError ? error.message : "Something went wrong. Please try again.",
+        unverifiedEmail: error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED" ? email : undefined,
       });
     }
   }
@@ -60,7 +62,12 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
       {errors.form ? (
-        <FormAlert ref={alertRef}>{errors.form}</FormAlert>
+        <FormAlert ref={alertRef}>
+          {errors.form}
+          {errors.unverifiedEmail && (
+            <ResendVerificationButton email={errors.unverifiedEmail} className="mt-3" />
+          )}
+        </FormAlert>
       ) : (
         notice && <FormAlert tone="success">{notice}</FormAlert>
       )}

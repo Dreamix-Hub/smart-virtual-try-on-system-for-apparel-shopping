@@ -6,7 +6,7 @@ from sqlalchemy import update
 from config import settings
 from db.models import EmailToken, User
 from services.email import password_reset_email, verification_email
-from tests.auth.conftest import signup
+from tests.auth.conftest import register, signup
 
 pytestmark = pytest.mark.db
 
@@ -41,12 +41,14 @@ async def test_verification_link_works_once(client, outbox):
     assert again.json()["error"]["code"] == "INVALID_TOKEN"
 
 
-async def test_verification_works_without_being_signed_in(client, outbox):
+async def test_verification_link_signs_in_whichever_device_opens_it(client, make_client, outbox):
     await signup(client)
     token = outbox.last_token("/verify-email")
-    await client.post("/api/auth/logout")
 
-    assert (await client.post("/api/auth/verify-email", json={"token": token})).status_code == 200
+    phone = make_client()
+    assert (await phone.post("/api/auth/verify-email", json={"token": token})).status_code == 200
+    assert (await phone.get("/api/auth/me")).status_code == 200
+    assert (await client.get("/api/auth/me")).status_code == 401  # the sign-up browser isn't signed in
 
 
 @pytest.mark.parametrize("token", ["made-up", "x" * 200])
@@ -67,7 +69,7 @@ async def test_resend_replaces_the_old_link(client, outbox):
     await signup(client)
     old = outbox.last_token("/verify-email")
 
-    assert (await client.post("/api/auth/verify-email/send")).status_code == 204
+    assert (await client.post("/api/auth/verify-email/resend", json={"email": EMAIL})).status_code == 202
     new = outbox.last_token("/verify-email")
     assert new != old
 
@@ -75,21 +77,30 @@ async def test_resend_replaces_the_old_link(client, outbox):
     assert (await client.post("/api/auth/verify-email", json={"token": new})).status_code == 200
 
 
-async def test_resend_is_rate_limited_and_needs_login(client, outbox):
-    assert (await client.post("/api/auth/verify-email/send")).status_code == 401
-
+async def test_resend_needs_no_login_and_is_rate_limited(client, outbox):
     await signup(client)
     for _ in range(3):
-        assert (await client.post("/api/auth/verify-email/send")).status_code == 204
-    assert (await client.post("/api/auth/verify-email/send")).status_code == 429
+        assert (await client.post("/api/auth/verify-email/resend", json={"email": EMAIL})).status_code == 202
+    assert (await client.post("/api/auth/verify-email/resend", json={"email": EMAIL})).status_code == 429
+
+
+async def test_resend_looks_the_same_for_unknown_emails(client, outbox):
+    await signup(client)
+    outbox.sent.clear()
+
+    known = await client.post("/api/auth/verify-email/resend", json={"email": EMAIL})
+    unknown = await client.post("/api/auth/verify-email/resend", json={"email": "nobody@example.com"})
+
+    assert known.status_code == unknown.status_code == 202
+    assert known.json() == unknown.json()
+    assert [e.to for e in outbox.sent] == [EMAIL]
 
 
 async def test_resend_does_nothing_once_verified(client, outbox):
-    await signup(client)
-    await client.post("/api/auth/verify-email", json={"token": outbox.last_token("/verify-email")})
+    await register(client, outbox)
     sent_before = len(outbox.sent)
 
-    assert (await client.post("/api/auth/verify-email/send")).status_code == 204
+    assert (await client.post("/api/auth/verify-email/resend", json={"email": EMAIL})).status_code == 202
     assert len(outbox.sent) == sent_before
 
 
@@ -110,7 +121,7 @@ async def test_forgot_password_looks_the_same_for_unknown_emails(client, outbox)
 
 
 async def test_reset_password_changes_password_and_signs_out_everywhere(client, make_client, outbox):
-    await signup(client)
+    await register(client, outbox)
     phone = make_client()
     await phone.post("/api/auth/login", json={"email": EMAIL, "password": PASSWORD})
 
@@ -127,8 +138,18 @@ async def test_reset_password_changes_password_and_signs_out_everywhere(client, 
     assert old.status_code == 401
     new = await client.post("/api/auth/login", json={"email": EMAIL, "password": "a brand new phrase"})
     assert new.status_code == 200
-    # Using the reset link proved inbox ownership.
     assert new.json()["data"]["is_email_verified"] is True
+
+
+async def test_reset_link_also_verifies_an_unverified_account(client, outbox):
+    await signup(client)
+    await client.post("/api/auth/forgot-password", json={"email": EMAIL})
+    token = outbox.last_token("/reset-password")
+    await client.post("/api/auth/reset-password", json={"token": token, "password": "a brand new phrase"})
+
+    # Opening the reset link proved inbox ownership, so the account can now log in.
+    login = await client.post("/api/auth/login", json={"email": EMAIL, "password": "a brand new phrase"})
+    assert login.status_code == 200
 
 
 async def test_reset_link_works_once_and_only_the_newest(client, outbox):

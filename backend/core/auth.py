@@ -43,18 +43,21 @@ def get_session_token(request: Request) -> str | None:
 
 
 async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)) -> User | None:
-    """The signed-in, active user, or None."""
+    """The signed-in user, or None. Only active accounts with a verified email count:
+    a session belonging to an unverified account (e.g. one created before verification
+    was required) is ignored."""
     token = get_session_token(request)
     if not token:
         return None
     user_session = await get_active_session(db, token)
-    if user_session is None or not user_session.user.is_active:
+    user = user_session.user if user_session else None
+    if user is None or not user.is_active or not user.is_email_verified:
         return None
-    return user_session.user
+    return user
 
 
 async def get_current_user(user: User | None = Depends(get_optional_user)) -> User:
-    """Dependency for protected routes: the signed-in, active user, or 401."""
+    """Dependency for protected routes: the signed-in, active, verified user, or 401."""
     if user is None:
         raise NotAuthenticatedException()
     return user

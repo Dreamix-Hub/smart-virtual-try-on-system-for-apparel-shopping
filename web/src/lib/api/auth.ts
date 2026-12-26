@@ -46,8 +46,9 @@ export function verifyEmail(token: string) {
   return apiFetch<User>("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
 }
 
-export function resendVerificationEmail() {
-  return apiFetch<void>("/api/auth/verify-email/send", { method: "POST" });
+/** Emails a new verification link. Always succeeds (202) whether or not the account exists. */
+export function resendVerificationEmail(email: string) {
+  return apiFetch<null>("/api/auth/verify-email/resend", { method: "POST", body: JSON.stringify({ email }) });
 }
 
 export function forgotPassword(email: string) {

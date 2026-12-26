@@ -68,3 +68,14 @@ async def make_client(client):
 
 async def signup(client, email="ayesha@example.com", password="correct horse battery", **extra):
     return await client.post("/api/auth/signup", json={"email": email, "password": password, **extra})
+
+
+async def register(client, outbox, email="ayesha@example.com", password="correct horse battery", **extra):
+    """Sign up and open the verification link, as a real user would. Leaves `client`
+    signed in. Returns the verify-email response."""
+    response = await signup(client, email=email, password=password, **extra)
+    assert response.status_code == 201, response.text
+    token = outbox.last_token("/verify-email")
+    verified = await client.post("/api/auth/verify-email", json={"token": token})
+    assert verified.status_code == 200, verified.text
+    return verified

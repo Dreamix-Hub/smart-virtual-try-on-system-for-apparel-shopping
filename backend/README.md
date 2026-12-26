@@ -20,19 +20,20 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 
 | Endpoint | What it does |
 |----------|--------------|
-| `POST /api/auth/signup` | `{email, password, full_name?}` → 201 with the user, signed in. 409 `EMAIL_ALREADY_REGISTERED`. |
-| `POST /api/auth/login` | `{email, password}` → 200 with the user, signed in. 401 `INVALID_CREDENTIALS` (same for unknown email and wrong password), 403 `ACCOUNT_DISABLED`. |
+| `POST /api/auth/signup` | `{email, password, full_name?}` → 201 with the user and a verification email; not signed in. 409 `EMAIL_ALREADY_REGISTERED`. |
+| `POST /api/auth/login` | `{email, password}` → 200 with the user, signed in. 401 `INVALID_CREDENTIALS` (same for unknown email and wrong password), 403 `ACCOUNT_DISABLED`. 403 `EMAIL_NOT_VERIFIED` until the email is confirmed. |
 | `POST /api/auth/logout` | Ends this session (204). Safe to call when logged out. |
 | `POST /api/auth/logout-all` | Ends every session of the user (204). |
 | `GET /api/auth/me` | The signed-in user, or 401 `NOT_AUTHENTICATED`. |
-| `POST /api/auth/verify-email/send` | Emails the signed-in user a new verification link (earlier links stop working). 3/hour. |
-| `POST /api/auth/verify-email` | `{token}` → marks the email verified. Works signed out. 400 `INVALID_TOKEN`. |
+| `POST /api/auth/verify-email/resend` | `{email}` → always 202; emails a new link only to an unverified account (earlier links stop working). No login needed. 3/hour per email, 10/hour per IP. |
+| `POST /api/auth/verify-email` | `{token}` → marks the email verified and signs in on this browser. 400 `INVALID_TOKEN`. |
 | `POST /api/auth/forgot-password` | `{email}` → always 202; emails a reset link only if the account exists. 3/hour per email, 10/hour per IP. |
 | `POST /api/auth/reset-password` | `{token, password}` → sets the password, marks the email verified, signs out every session (204). |
 | `GET /api/auth/session` | The signed-in user, or `data: null`; always 200. For pages that check on load. |
 
+- **Only verified accounts can use SENEXA.** Sign-up creates the account and emails a link but does not sign in; log-in answers 403 `EMAIL_NOT_VERIFIED` until the link is opened; opening it signs the user in. Sessions of unverified accounts are ignored, so every route behind `get_current_user` gets a verified, active user.
 - Sign-up emails a verification link (valid 24 hours). Reset links are valid 60 minutes. Links are single-use, only the newest one works, and only a SHA-256 of each token is stored (`email_tokens` table).
-- Email: `EMAIL_BACKEND=console` prints messages, links included, to the backend log, so local development needs no mail account. `EMAIL_BACKEND=smtp` sends through any SMTP provider (see `.env.example`). Links point at `FRONTEND_URL`.
+- Email: `EMAIL_BACKEND=console` prints messages, links included, to the backend log, so local development needs no mail account. `EMAIL_BACKEND=smtp` sends through any SMTP provider (see `.env.example`); for Brevo use `smtp-relay.brevo.com:587`, the SMTP login shown under SMTP & API → SMTP (it ends in `@smtp-brevo.com`), an SMTP key (`xsmtpsib-…`) as the password, and a sender address verified in Brevo as `EMAIL_FROM`. Links point at `FRONTEND_URL`.
 - Passwords: Argon2id, 8–128 characters, no composition rules. Old hashes are upgraded on login.
 - Rate limits (429 `TOO_MANY_REQUESTS` with `Retry-After`): signup 10/hour per IP; login 10 per 15 min per IP + email, 50 per 15 min per IP. Uses Redis (`RATE_LIMIT_BACKEND=redis`); `memory` is for local dev only.
 - Protect a route with `user: User = Depends(get_current_user)` from `core/auth.py`.

@@ -9,6 +9,7 @@ from common import SuccessResponse
 from common.auth_exceptions import (
     AccountDisabledException,
     EmailAlreadyRegisteredException,
+    EmailNotVerifiedException,
     InvalidCredentialsException,
     InvalidTokenException,
     TooManyRequestsException,
@@ -57,7 +58,8 @@ router = APIRouter()
 SIGNUP_PER_IP = (10, 60 * 60)
 LOGIN_PER_IP_AND_EMAIL = (10, 15 * 60)
 LOGIN_PER_IP = (50, 15 * 60)
-VERIFY_SEND_PER_USER = (3, 60 * 60)
+VERIFY_RESEND_PER_EMAIL = (3, 60 * 60)
+VERIFY_RESEND_PER_IP = (10, 60 * 60)
 FORGOT_PER_IP = (10, 60 * 60)
 FORGOT_PER_EMAIL = (3, 60 * 60)
 
@@ -96,13 +98,13 @@ async def start_session(db: AsyncSession, user: User, request: Request, response
 async def signup(
     body: SignupRequest,
     request: Request,
-    response: Response,
     background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     limiter: RateLimiter = Depends(get_rate_limiter),
     sender: EmailSender = Depends(get_email_sender),
 ):
-    """Create an account, sign it in and email a verification link."""
+    """Create an account and email a verification link. Does not sign in: the account
+    can't be used until the email is confirmed (opening the link signs the user in)."""
     await enforce(limiter, f"signup:ip:{client_ip(request)}", SIGNUP_PER_IP)
     try:
         user = await create_user(
@@ -111,7 +113,7 @@ async def signup(
     except EmailAlreadyRegisteredError:
         raise EmailAlreadyRegisteredException()
     await queue_verification_email(db, user, background, sender)
-    await start_session(db, user, request, response)
+    await db.commit()
     return SuccessResponse(data=UserRead.model_validate(user))
 
 
@@ -133,6 +135,8 @@ async def login(
         raise InvalidCredentialsException()
     if not user.is_active:
         raise AccountDisabledException()
+    if not user.is_email_verified:
+        raise EmailNotVerifiedException()
 
     if needs_rehash(user.password_hash):  # hashing parameters were raised since this hash was made
         user.password_hash = hash_password(body.password)
@@ -175,32 +179,45 @@ async def session(user: User | None = Depends(get_optional_user)):
 # --- email verification -----------------------------------------------------
 
 
-@router.post("/verify-email/send", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/verify-email/resend", response_model=SuccessResponse[None], status_code=status.HTTP_202_ACCEPTED)
 async def resend_verification_email(
+    body: ForgotPasswordRequest,
+    request: Request,
     background: BackgroundTasks,
-    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     limiter: RateLimiter = Depends(get_rate_limiter),
     sender: EmailSender = Depends(get_email_sender),
 ):
-    """Email a fresh verification link to the signed-in user (earlier links stop working)."""
-    if user.is_email_verified:
-        return
-    await enforce(limiter, f"verify-send:user:{user.id}", VERIFY_SEND_PER_USER)
-    await queue_verification_email(db, user, background, sender)
-    await db.commit()
+    """Email a fresh verification link (earlier links stop working). Needs no session,
+    since unverified accounts can't sign in. Always 202, so it doesn't reveal which
+    emails are registered or verified."""
+    email = normalize_email(body.email)
+    await enforce(limiter, f"verify-resend:ip:{client_ip(request)}", VERIFY_RESEND_PER_IP)
+    await enforce(limiter, f"verify-resend:email:{email}", VERIFY_RESEND_PER_EMAIL)
+
+    user = await get_user_by_email(db, email)
+    if user is not None and user.is_active and not user.is_email_verified:
+        await queue_verification_email(db, user, background, sender)
+        await db.commit()
+    return SuccessResponse(data=None)
 
 
 @router.post("/verify-email", response_model=SuccessResponse[UserRead])
-async def verify_email(body: TokenRequest, db: AsyncSession = Depends(get_db)):
-    """Redeem a verification link. Works without being signed in (e.g. on another device)."""
+async def verify_email(
+    body: TokenRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)
+):
+    """Redeem a verification link and sign the user in on this browser (opening the
+    link proves they own the inbox). Works on any device."""
     user_id = await redeem_token(db, body.token, EmailTokenPurpose.VERIFY_EMAIL)
     user = await get_user_by_id(db, user_id) if user_id else None
     if user is None:
         raise InvalidTokenException()
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(timezone.utc)
-    await db.commit()
+    if not user.is_active:
+        await db.commit()
+        raise AccountDisabledException()
+    await start_session(db, user, request, response)
     return SuccessResponse(data=UserRead.model_validate(user))
 
 
