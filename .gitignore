@@ -229,3 +229,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+
+# web (Next.js): the Python "lib/" rule above must not hide the app source
+!web/src/lib/

@@ -1,0 +1,207 @@
+@import "tailwindcss";
+
+/*
+ * SENEXA design tokens.
+ *
+ * Three layers:
+ *   1. Primitives  (--sand-*, --espresso-*, --maroon-*, ...): raw colours. Never used in components.
+ *   2. Semantic    (--background, --foreground, --primary, ...): what a colour is for.
+ *                  Defined per theme. Dark mode later = one more block that reassigns these.
+ *   3. Tailwind    (@theme inline): exposes semantic tokens as utilities (bg-background, text-muted-foreground...).
+ *
+ * Every text pair below is checked at >= 4.5:1 (WCAG AA); --border-strong is >= 3:1 for UI outlines.
+ */
+
+:root {
+  /* ── 1. Primitives ───────────────────────────────────────────── */
+  --sand-0: #ffffff;
+  --sand-50: #faf7f2; /* ivory */
+  --sand-100: #f2ede5;
+  --sand-200: #ede6db;
+  --sand-300: #e4dcd0;
+  --sand-400: #cfc4b5;
+  --sand-500: #8c8278;
+  --sand-600: #6b6058;
+  --espresso-800: #3a322c;
+  --espresso-900: #1f1a17;
+
+  --maroon-50: #f4e6e8;
+  --maroon-600: #8a2a3b; /* the one accent: bridal maroon */
+  --maroon-700: #72212f;
+
+  --gold-400: #b08a4e; /* decorative only (rules, ornaments); fails text contrast */
+
+  --green-50: #e6f0e8;
+  --green-700: #2f6b47;
+  --amber-50: #f7edd9;
+  --amber-700: #8a5a12;
+  --red-50: #f7e4e1;
+  --red-700: #a8322d;
+
+  /* ── 2. Semantic (light theme) ───────────────────────────────── */
+  --background: var(--sand-50);
+  --foreground: var(--espresso-900);
+  --surface: var(--sand-0);
+  --surface-foreground: var(--espresso-900);
+  --muted: var(--sand-100);
+  --muted-foreground: var(--sand-600);
+  --border: var(--sand-300);
+  --border-strong: var(--sand-500);
+  --input: var(--sand-500);
+  --ring: var(--maroon-600);
+
+  --primary: var(--espresso-900);
+  --primary-hover: var(--espresso-800);
+  --primary-foreground: var(--sand-50);
+  --secondary: var(--sand-200);
+  --secondary-hover: var(--sand-300);
+  --secondary-foreground: var(--espresso-900);
+  --accent: var(--maroon-600);
+  --accent-hover: var(--maroon-700);
+  --accent-foreground: var(--sand-0);
+  --accent-soft: var(--maroon-50);
+  --ornament: var(--gold-400);
+
+  --success: var(--green-700);
+  --success-soft: var(--green-50);
+  --warning: var(--amber-700);
+  --warning-soft: var(--amber-50);
+  --danger: var(--red-700);
+  --danger-soft: var(--red-50);
+
+  color-scheme: light;
+}
+
+/* Dark mode goes here later:
+ * [data-theme="dark"] { --background: ...; --foreground: ...; color-scheme: dark; }
+ */
+
+@theme inline {
+  /* Colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-ornament: var(--ornament);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  /* Fonts (variables set by next/font in layout.tsx) */
+  --font-sans: var(--font-jost), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-playfair), ui-serif, Georgia, "Times New Roman",
+    serif;
+}
+
+@theme {
+  /* Type scale: 1.25 ratio, 16px base. Display sizes for editorial headlines. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.6;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.5625rem;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 1.953rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.441rem;
+  --text-4xl--line-height: 1.15;
+  --text-5xl: 3.052rem;
+  --text-5xl--line-height: 1.1;
+  --text-6xl: 3.815rem;
+  --text-6xl--line-height: 1.05;
+
+  /* Eyebrow / overline letter-spacing */
+  --tracking-eyebrow: 0.18em;
+
+  /* Radii: soft, tailored rather than bubbly */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+
+  /* Shadows: warm-tinted (espresso, not black), low and diffuse */
+  --shadow-xs: 0 1px 2px rgb(31 26 23 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(31 26 23 / 0.08), 0 1px 2px rgb(31 26 23 / 0.04);
+  --shadow-md: 0 6px 16px -4px rgb(31 26 23 / 0.1),
+    0 2px 4px rgb(31 26 23 / 0.04);
+  --shadow-lg: 0 18px 40px -12px rgb(31 26 23 / 0.16),
+    0 4px 8px rgb(31 26 23 / 0.04);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-spin: spin 0.8s linear infinite;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--foreground);
+  }
+
+  /* One focus style everywhere: 2px maroon ring with an ivory gap. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
