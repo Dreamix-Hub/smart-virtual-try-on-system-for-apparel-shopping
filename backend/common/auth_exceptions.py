@@ -47,3 +47,12 @@ class TooManyRequestsException(AppException):
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             headers={"Retry-After": str(retry_after)},
         )
+
+
+class InvalidTokenException(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            msg="This link is invalid or has expired. Request a new one.",
+            code="INVALID_TOKEN",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )

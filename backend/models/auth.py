@@ -22,3 +22,16 @@ class LoginRequest(BaseModel):
     email: EmailStr = Field(max_length=320)
     # No min length here: an old short password should still get "incorrect", not a 422.
     password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr = Field(max_length=320)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)

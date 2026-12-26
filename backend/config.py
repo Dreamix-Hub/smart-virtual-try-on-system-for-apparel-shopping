@@ -31,6 +31,19 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = True  # set SESSION_COOKIE_SECURE=false for http://localhost
     session_cookie_domain: str | None = None
 
+    # Website base URL, used to build links in emails (verify email, reset password).
+    frontend_url: str = "http://localhost:3000"
+
+    # Email. "console" prints messages to the log (local dev); "smtp" sends them.
+    email_backend: Literal["console", "smtp"] = "console"
+    email_from: str = "SENEXA <no-reply@senexa.local>"
+    smtp_host: str = "localhost"
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True  # STARTTLS on 587; set false and use port 465 for implicit TLS
+    smtp_ssl: bool = False
+
     # Rate limiting for auth endpoints. "memory" is per-process: local dev and tests only.
     rate_limit_backend: Literal["redis", "memory"] = "redis"
 

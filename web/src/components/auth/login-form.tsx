@@ -14,7 +14,7 @@ import { useSession } from "./session-provider";
 
 type Errors = { email?: string; password?: string; form?: string };
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   const router = useRouter();
   const { setUser } = useSession();
   const [errors, setErrors] = React.useState<Errors>({});
@@ -59,7 +59,11 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
-      {errors.form && <FormAlert ref={alertRef}>{errors.form}</FormAlert>}
+      {errors.form ? (
+        <FormAlert ref={alertRef}>{errors.form}</FormAlert>
+      ) : (
+        notice && <FormAlert tone="success">{notice}</FormAlert>
+      )}
 
       <Field error={errors.email}>
         <Label>Email</Label>
@@ -68,7 +72,12 @@ export function LoginForm({ next }: { next: string }) {
       </Field>
 
       <Field error={errors.password}>
-        <Label>Password</Label>
+        <div className="flex items-baseline justify-between gap-4">
+          <Label>Password</Label>
+          <Link href="/forgot-password" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Forgot password?
+          </Link>
+        </div>
         <PasswordInput name="password" autoComplete="current-password" />
         <FieldError />
       </Field>

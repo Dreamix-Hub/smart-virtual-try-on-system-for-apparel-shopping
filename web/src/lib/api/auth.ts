@@ -41,3 +41,22 @@ export function getSession() {
 export function displayName(user: User) {
   return user.full_name?.split(/\s+/)[0] || user.email.split("@")[0];
 }
+
+export function verifyEmail(token: string) {
+  return apiFetch<User>("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+}
+
+export function resendVerificationEmail() {
+  return apiFetch<void>("/api/auth/verify-email/send", { method: "POST" });
+}
+
+export function forgotPassword(email: string) {
+  return apiFetch<null>("/api/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+}
+
+export function resetPassword(token: string, password: string) {
+  return apiFetch<void>("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, password }),
+  });
+}
