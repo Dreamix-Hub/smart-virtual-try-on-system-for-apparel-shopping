@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { fonts } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,14 +11,18 @@ export const metadata: Metadata = {
     "See how kurtas, sherwanis and waistcoats look on you before you buy.",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#faf7f2",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased">{children}</body>
+    <html lang="en" className={fonts}>
+      <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );
 }
