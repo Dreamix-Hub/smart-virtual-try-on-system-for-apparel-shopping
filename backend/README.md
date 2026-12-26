@@ -29,6 +29,8 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 | `POST /api/auth/verify-email` | `{token}` → marks the email verified and signs in on this browser. 400 `INVALID_TOKEN`. |
 | `POST /api/auth/forgot-password` | `{email}` → always 202; emails a reset link only if the account exists. 3/hour per email, 10/hour per IP. |
 | `POST /api/auth/reset-password` | `{token, password}` → sets the password, marks the email verified, signs out every session (204). |
+| `PATCH /api/auth/me` | `{full_name}` → updated user. |
+| `POST /api/auth/change-password` | `{current_password, new_password}` → 204; signs out every other device. 400 `WRONG_PASSWORD`, 400 `NO_PASSWORD` (Google-only account: use forgot-password to add one). 10 per 15 min. |
 | `GET /api/auth/providers` | `{password, google}`: which sign-in buttons the website shows. |
 | `GET /api/auth/google/start?next=/path` | Redirects to Google's account chooser (browser navigation, not fetch). |
 | `GET /api/auth/google/callback` | Google redirects back here; signs in and redirects to `FRONTEND_URL` + `next`, or to `/login?error=<code>`. |

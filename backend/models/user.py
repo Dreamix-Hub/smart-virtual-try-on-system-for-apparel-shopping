@@ -14,4 +14,6 @@ class UserRead(BaseModel):
     full_name: str | None
     is_email_verified: bool
     is_active: bool
+    has_password: bool
+    google_linked: bool
     created_at: datetime

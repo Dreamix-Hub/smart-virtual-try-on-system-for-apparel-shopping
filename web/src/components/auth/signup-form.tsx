@@ -7,6 +7,7 @@ import { Field, FieldError, FieldHint, Label } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
 import { FREE_TRYONS } from "@/lib/pricing";
+import { withNext } from "@/lib/safe-redirect";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, signup } from "@/lib/api/auth";
 import { FormAlert } from "./form-alert";
 import { CheckInbox } from "./check-inbox";
@@ -26,7 +27,7 @@ export function SignupForm({ next, google = false }: { next: string; google?: bo
     if (errors.form) alertRef.current?.focus();
   }, [errors.form]);
 
-  const loginHref = next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+  const loginHref = withNext("/login", next);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

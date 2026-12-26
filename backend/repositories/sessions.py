@@ -59,3 +59,11 @@ async def revoke_session(session: AsyncSession, token: str) -> None:
 
 async def revoke_all_sessions(session: AsyncSession, user_id: uuid.UUID) -> None:
     await session.execute(delete(UserSession).where(UserSession.user_id == user_id))
+
+
+async def revoke_other_sessions(session: AsyncSession, user_id: uuid.UUID, keep_token: str | None) -> None:
+    """End every session of the user except the one whose raw token is `keep_token`."""
+    query = delete(UserSession).where(UserSession.user_id == user_id)
+    if keep_token:
+        query = query.where(UserSession.token_hash != hash_token(keep_token))
+    await session.execute(query)

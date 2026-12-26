@@ -11,6 +11,8 @@ from common.auth_exceptions import (
     AccountDisabledException,
     EmailAlreadyRegisteredException,
     EmailNotVerifiedException,
+    NoPasswordException,
+    WrongPasswordException,
     InvalidCredentialsException,
     InvalidTokenException,
     TooManyRequestsException,
@@ -27,6 +29,8 @@ from core.auth import (
 from db.models import EmailTokenPurpose, User
 from db.session import get_db
 from models.auth import (
+    ChangePasswordRequest,
+    UpdateProfileRequest,
     ForgotPasswordRequest,
     LoginRequest,
     ResetPasswordRequest,
@@ -35,7 +39,7 @@ from models.auth import (
 )
 from models.user import UserRead
 from repositories.email_tokens import invalidate_tokens, issue_token, redeem_token
-from repositories.sessions import create_session, revoke_all_sessions, revoke_session
+from repositories.sessions import create_session, revoke_all_sessions, revoke_other_sessions, revoke_session
 from repositories.users import (
     EmailAlreadyRegisteredError,
     create_user,
@@ -64,6 +68,7 @@ VERIFY_RESEND_PER_EMAIL = (3, 60 * 60)
 VERIFY_RESEND_PER_IP = (10, 60 * 60)
 FORGOT_PER_IP = (10, 60 * 60)
 FORGOT_PER_EMAIL = (3, 60 * 60)
+CHANGE_PASSWORD_PER_USER = (10, 15 * 60)
 
 VERIFY_TOKEN_TTL = timedelta(hours=24)
 RESET_TOKEN_TTL = timedelta(minutes=60)
@@ -169,6 +174,38 @@ async def logout_all(
 @router.get("/me", response_model=SuccessResponse[UserRead])
 async def me(user: User = Depends(get_current_user)):
     return SuccessResponse(data=UserRead.model_validate(user))
+
+
+@router.patch("/me", response_model=SuccessResponse[UserRead])
+async def update_me(
+    body: UpdateProfileRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+):
+    """Edit the signed-in user's profile (just the name for now)."""
+    if "full_name" in body.model_fields_set:
+        user.full_name = body.full_name
+    await db.commit()
+    return SuccessResponse(data=UserRead.model_validate(user))
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+):
+    """Change the password (current one required). Signs out every other device; this one
+    stays signed in. Google-only accounts add a password through "forgot password"."""
+    await enforce(limiter, f"change-password:user:{user.id}", CHANGE_PASSWORD_PER_USER)
+    if user.password_hash is None:
+        raise NoPasswordException()
+    if not verify_password(user.password_hash, body.current_password):
+        raise WrongPasswordException()
+    user.password_hash = hash_password(body.new_password)
+    await revoke_other_sessions(db, user.id, keep_token=get_session_token(request))
+    await invalidate_tokens(db, user.id, EmailTokenPurpose.RESET_PASSWORD)
+    await db.commit()
 
 
 @router.get("/providers", response_model=SuccessResponse[dict[str, bool]])

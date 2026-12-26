@@ -22,7 +22,8 @@ function GoogleMark({ className }: { className?: string }) {
  */
 export function GoogleSignIn({ next, className }: { next: string; className?: string }) {
   const [leaving, setLeaving] = React.useState(false);
-  const href = next === "/" ? "/api/auth/google/start" : `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  // Always pass next: the backend falls back to the home page, not the dashboard.
+  const href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
 
   // Coming back with the browser's Back button restores this page from cache: reset the spinner.
   React.useEffect(() => {
