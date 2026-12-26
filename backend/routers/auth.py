@@ -1,8 +1,8 @@
 """Email + password accounts (step 2.2). Google sign-in and email verification come later."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common import SuccessResponse
@@ -10,6 +10,7 @@ from common.auth_exceptions import (
     AccountDisabledException,
     EmailAlreadyRegisteredException,
     InvalidCredentialsException,
+    InvalidTokenException,
     TooManyRequestsException,
 )
 from core.auth import (
@@ -21,16 +22,31 @@ from core.auth import (
     get_session_token,
     set_session_cookie,
 )
-from db.models import User
+from db.models import EmailTokenPurpose, User
 from db.session import get_db
-from models.auth import LoginRequest, SignupRequest
+from models.auth import (
+    ForgotPasswordRequest,
+    LoginRequest,
+    ResetPasswordRequest,
+    SignupRequest,
+    TokenRequest,
+)
 from models.user import UserRead
+from repositories.email_tokens import invalidate_tokens, issue_token, redeem_token
 from repositories.sessions import create_session, revoke_all_sessions, revoke_session
 from repositories.users import (
     EmailAlreadyRegisteredError,
     create_user,
     get_user_by_email,
+    get_user_by_id,
     normalize_email,
+)
+from services.email import (
+    EmailSender,
+    get_email_sender,
+    password_reset_email,
+    send_safely,
+    verification_email,
 )
 from services.passwords import hash_password, needs_rehash, verify_password
 from services.rate_limit import RateLimiter, get_rate_limiter
@@ -41,12 +57,26 @@ router = APIRouter()
 SIGNUP_PER_IP = (10, 60 * 60)
 LOGIN_PER_IP_AND_EMAIL = (10, 15 * 60)
 LOGIN_PER_IP = (50, 15 * 60)
+VERIFY_SEND_PER_USER = (3, 60 * 60)
+FORGOT_PER_IP = (10, 60 * 60)
+FORGOT_PER_EMAIL = (3, 60 * 60)
+
+VERIFY_TOKEN_TTL = timedelta(hours=24)
+RESET_TOKEN_TTL = timedelta(minutes=60)
 
 
 async def enforce(limiter: RateLimiter, key: str, rule: tuple[int, int]) -> None:
     retry_after = await limiter.hit(key, *rule)
     if retry_after is not None:
         raise TooManyRequestsException(retry_after)
+
+
+async def queue_verification_email(
+    db: AsyncSession, user: User, background: BackgroundTasks, sender: EmailSender
+) -> None:
+    token = await issue_token(db, user.id, EmailTokenPurpose.VERIFY_EMAIL, VERIFY_TOKEN_TTL)
+    hours = int(VERIFY_TOKEN_TTL.total_seconds() // 3600)
+    background.add_task(send_safely, sender, verification_email(user.email, token, hours))
 
 
 async def start_session(db: AsyncSession, user: User, request: Request, response: Response) -> None:
@@ -67,10 +97,12 @@ async def signup(
     body: SignupRequest,
     request: Request,
     response: Response,
+    background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     limiter: RateLimiter = Depends(get_rate_limiter),
+    sender: EmailSender = Depends(get_email_sender),
 ):
-    """Create an account and sign it in. Email verification is step 2.4."""
+    """Create an account, sign it in and email a verification link."""
     await enforce(limiter, f"signup:ip:{client_ip(request)}", SIGNUP_PER_IP)
     try:
         user = await create_user(
@@ -78,6 +110,7 @@ async def signup(
         )
     except EmailAlreadyRegisteredError:
         raise EmailAlreadyRegisteredException()
+    await queue_verification_email(db, user, background, sender)
     await start_session(db, user, request, response)
     return SuccessResponse(data=UserRead.model_validate(user))
 
@@ -137,3 +170,79 @@ async def session(user: User | None = Depends(get_optional_user)):
     """Who is signed in, if anyone. Always 200 (data is null when signed out), so
     pages can check on load without logging a 401 for every visitor."""
     return SuccessResponse(data=UserRead.model_validate(user) if user else None)
+
+
+# --- email verification -----------------------------------------------------
+
+
+@router.post("/verify-email/send", status_code=status.HTTP_204_NO_CONTENT)
+async def resend_verification_email(
+    background: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    sender: EmailSender = Depends(get_email_sender),
+):
+    """Email a fresh verification link to the signed-in user (earlier links stop working)."""
+    if user.is_email_verified:
+        return
+    await enforce(limiter, f"verify-send:user:{user.id}", VERIFY_SEND_PER_USER)
+    await queue_verification_email(db, user, background, sender)
+    await db.commit()
+
+
+@router.post("/verify-email", response_model=SuccessResponse[UserRead])
+async def verify_email(body: TokenRequest, db: AsyncSession = Depends(get_db)):
+    """Redeem a verification link. Works without being signed in (e.g. on another device)."""
+    user_id = await redeem_token(db, body.token, EmailTokenPurpose.VERIFY_EMAIL)
+    user = await get_user_by_id(db, user_id) if user_id else None
+    if user is None:
+        raise InvalidTokenException()
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(timezone.utc)
+    await db.commit()
+    return SuccessResponse(data=UserRead.model_validate(user))
+
+
+# --- password reset ---------------------------------------------------------
+
+
+@router.post("/forgot-password", response_model=SuccessResponse[None], status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    sender: EmailSender = Depends(get_email_sender),
+):
+    """Email a reset link if the account exists. The response is the same either way,
+    so this can't be used to find out which emails are registered."""
+    email = normalize_email(body.email)
+    await enforce(limiter, f"forgot:ip:{client_ip(request)}", FORGOT_PER_IP)
+    await enforce(limiter, f"forgot:email:{email}", FORGOT_PER_EMAIL)
+
+    user = await get_user_by_email(db, email)
+    if user is not None and user.is_active:
+        token = await issue_token(db, user.id, EmailTokenPurpose.RESET_PASSWORD, RESET_TOKEN_TTL)
+        await db.commit()
+        minutes = int(RESET_TOKEN_TTL.total_seconds() // 60)
+        background.add_task(send_safely, sender, password_reset_email(user.email, token, minutes))
+    return SuccessResponse(data=None)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(body: ResetPasswordRequest, response: Response, db: AsyncSession = Depends(get_db)):
+    """Set a new password from a reset link. Signs out every existing session."""
+    user_id = await redeem_token(db, body.token, EmailTokenPurpose.RESET_PASSWORD)
+    user = await get_user_by_id(db, user_id) if user_id else None
+    if user is None:
+        raise InvalidTokenException()
+
+    user.password_hash = hash_password(body.password)
+    if user.email_verified_at is None:  # opening the link proves they own the inbox
+        user.email_verified_at = datetime.now(timezone.utc)
+    await invalidate_tokens(db, user.id, EmailTokenPurpose.RESET_PASSWORD)
+    await revoke_all_sessions(db, user.id)
+    await db.commit()
+    clear_session_cookie(response)

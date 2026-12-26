@@ -11,14 +11,18 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const next = safeNextPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   if (await getCurrentUser()) redirect(next);
 
   return (
     <>
       <h1 className="font-display text-4xl text-foreground">Welcome back</h1>
       <p className="mb-8 mt-2 text-muted-foreground">Log in to try on outfits and see your history.</p>
-      <LoginForm next={next} />
+      <LoginForm
+        next={next}
+        notice={params.reset ? "Password updated. Log in with your new password." : undefined}
+      />
     </>
   );
 }
