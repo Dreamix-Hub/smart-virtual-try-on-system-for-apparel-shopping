@@ -3,21 +3,21 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { ArchFrame } from "./arch-frame";
-import { GarmentArt } from "./garment-art";
+import { GarmentImage } from "./garment-image";
 
 export function FinalCta() {
   return (
     <section aria-labelledby="cta-title" className="py-20 sm:py-28">
       <Container size="narrow" className="flex flex-col items-center text-center">
         <div aria-hidden="true" className="flex items-end gap-3">
-          <ArchFrame className="w-14 px-2 pb-1 pt-4 sm:w-16">
-            <GarmentArt garment="kurta" />
+          <ArchFrame className="flex h-24 w-16 justify-center px-2 pb-1 pt-4 sm:h-28 sm:w-20">
+            <GarmentImage garment="kurta" decorative sizes="80px" className="drop-shadow-none" />
           </ArchFrame>
-          <ArchFrame className="w-18 px-2 pb-1 pt-5 sm:w-20">
-            <GarmentArt garment="sherwani" />
+          <ArchFrame className="flex h-32 w-22 justify-center px-2 pb-1 pt-5 sm:h-36 sm:w-26">
+            <GarmentImage garment="waistcoat" decorative sizes="104px" className="drop-shadow-none" />
           </ArchFrame>
-          <ArchFrame className="w-14 px-2 pb-1 pt-4 sm:w-16">
-            <GarmentArt garment="waistcoat" />
+          <ArchFrame className="flex h-24 w-16 justify-center px-2 pb-1 pt-4 sm:h-28 sm:w-20">
+            <GarmentImage garment="shalwar-kameez" decorative sizes="80px" className="drop-shadow-none" />
           </ArchFrame>
         </div>
         <h2 id="cta-title" className="mt-10 font-display text-4xl text-foreground sm:text-5xl">

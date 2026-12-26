@@ -10,9 +10,9 @@ import { HowItWorks } from "@/components/landing/how-it-works";
 import { PricingTeaser } from "@/components/landing/pricing-teaser";
 
 export const metadata: Metadata = {
-  title: { absolute: "SENEXA — Try on kurtas and sherwanis before you buy" },
+  title: { absolute: "SENEXA — Try on kurtas and waistcoats before you buy" },
   description:
-    "Virtual try-on for kurtas, sherwanis, waistcoats and shalwar kameez. Upload a photo, pick an outfit, see it on you. Free try-ons when you sign up.",
+    "Virtual try-on for kurtas, waistcoats and shalwar kameez. Upload a photo, pick an outfit, see it on you. Free try-ons when you sign up.",
 };
 
 export default function Home() {

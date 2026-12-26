@@ -2,13 +2,13 @@ import { History, ImageUp, Lock, Wallet } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ArchFrame } from "./arch-frame";
-import { GarmentArt } from "./garment-art";
+import { GarmentImage } from "./garment-image";
 
 const features = [
   {
     icon: ImageUp,
     title: "Any outfit, not just ours",
-    body: "Found a sherwani on Instagram or a brand's site? Upload its photo and try it on.",
+    body: "Found a kurta on Instagram or a brand's site? Upload its photo and try it on.",
   },
   {
     icon: History,
@@ -32,15 +32,15 @@ export function Features() {
     <section aria-labelledby="features-title" className="py-20 sm:py-24">
       <Container className="grid items-center gap-14 lg:grid-cols-[1fr_1.15fr] lg:gap-20">
         <div className="relative mx-auto hidden w-full max-w-sm lg:block">
-          <ArchFrame className="aspect-[3/4] bg-[linear-gradient(180deg,var(--sand-100),var(--sand-300))] px-[16%] pb-[8%] pt-[20%]">
-            <GarmentArt garment="waistcoat" />
+          <ArchFrame className="flex aspect-[3/4] items-end justify-center bg-[linear-gradient(180deg,var(--sand-100),var(--sand-300))] px-[16%] pb-[6%] pt-[16%]">
+            <GarmentImage garment="shalwar-kameez" decorative sizes="(min-width: 1024px) 24rem, 0px" />
           </ArchFrame>
           <div className="absolute -bottom-6 -right-10 w-44 rounded-xl border border-border bg-surface p-4 shadow-lg">
             <p className="text-xs uppercase tracking-eyebrow text-muted-foreground">History</p>
             <ul className="mt-3 grid grid-cols-3 gap-2">
-              {(["waistcoat", "kurta", "sherwani"] as const).map((g) => (
-                <li key={g} className="rounded-md bg-muted p-1.5">
-                  <GarmentArt garment={g} />
+              {(["waistcoat", "kurta", "shalwar-kameez"] as const).map((g) => (
+                <li key={g} className="flex h-16 justify-center rounded-md bg-muted p-1.5">
+                  <GarmentImage garment={g} decorative sizes="48px" className="drop-shadow-none" />
                 </li>
               ))}
             </ul>

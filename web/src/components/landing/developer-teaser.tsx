@@ -7,7 +7,7 @@ import { Container } from "@/components/ui/container";
 const sample = `curl "$SENEXA_API_URL/v1/try-on" \\
   -H "Authorization: Bearer $SENEXA_API_KEY" \\
   -F person=@customer.jpg \\
-  -F garment=@sherwani.jpg`;
+  -F garment=@kurta.jpg`;
 
 export function DeveloperTeaser() {
   return (

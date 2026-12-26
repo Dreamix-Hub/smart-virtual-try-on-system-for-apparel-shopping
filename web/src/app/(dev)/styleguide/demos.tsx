@@ -65,7 +65,6 @@ export function FormDemo() {
         <Label>Garment type</Label>
         <Select defaultValue="" placeholder="Choose a garment">
           <option value="kurta">Kurta</option>
-          <option value="sherwani">Sherwani</option>
           <option value="waistcoat">Waistcoat</option>
           <option value="shalwar-kameez">Shalwar kameez</option>
         </Select>
