@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SignupForm } from "@/components/auth/signup-form";
-import { getCurrentUser } from "@/lib/api/server";
+import { getCurrentUser, getProviders } from "@/lib/api/server";
 import { FREE_TRYONS } from "@/lib/pricing";
 import { safeNextPath } from "@/lib/safe-redirect";
 
@@ -18,5 +18,6 @@ export default async function SignupPage({
   const next = safeNextPath((await searchParams).next);
   if (await getCurrentUser()) redirect(next);
 
-  return <SignupForm next={next} />;
+  const { google } = await getProviders();
+  return <SignupForm next={next} google={google} />;
 }

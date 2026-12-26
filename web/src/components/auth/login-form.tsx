@@ -9,16 +9,33 @@ import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
 import { login } from "@/lib/api/auth";
 import { FormAlert } from "./form-alert";
+import { GoogleSignIn } from "./google-sign-in";
 import { PasswordInput } from "./password-input";
 import { ResendVerificationButton } from "./resend-verification-button";
 import { useSession } from "./session-provider";
 
-type Errors = { email?: string; password?: string; form?: string; unverifiedEmail?: string };
+type Errors = {
+  email?: string;
+  password?: string;
+  form?: string;
+  unverifiedEmail?: string;
+};
 
-export function LoginForm({ next, notice }: { next: string; notice?: string }) {
+export function LoginForm({
+  next,
+  notice,
+  initialError,
+  google = false,
+}: {
+  next: string;
+  notice?: string;
+  /** An error to show on arrival, e.g. after a failed Google sign-in. */
+  initialError?: string;
+  google?: boolean;
+}) {
   const router = useRouter();
   const { setUser } = useSession();
-  const [errors, setErrors] = React.useState<Errors>({});
+  const [errors, setErrors] = React.useState<Errors>(initialError ? { form: initialError } : {});
   const [submitting, setSubmitting] = React.useState(false);
   const alertRef = React.useRef<HTMLDivElement>(null);
 
@@ -60,48 +77,59 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
-      {errors.form ? (
-        <FormAlert ref={alertRef}>
-          {errors.form}
-          {errors.unverifiedEmail && (
-            <ResendVerificationButton email={errors.unverifiedEmail} className="mt-3" />
-          )}
-        </FormAlert>
-      ) : (
-        notice && <FormAlert tone="success">{notice}</FormAlert>
-      )}
+    <>
+      {google && <GoogleSignIn next={next} className="mb-6" />}
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+        {errors.form ? (
+          <FormAlert ref={alertRef}>
+            {errors.form}
+            {errors.unverifiedEmail && <ResendVerificationButton email={errors.unverifiedEmail} className="mt-3" />}
+          </FormAlert>
+        ) : (
+          notice && <FormAlert tone="success">{notice}</FormAlert>
+        )}
 
-      <Field error={errors.email}>
-        <Label>Email</Label>
-        <Input name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} autoFocus />
-        <FieldError />
-      </Field>
+        <Field error={errors.email}>
+          <Label>Email</Label>
+          <Input name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} autoFocus />
+          <FieldError />
+        </Field>
 
-      <Field error={errors.password}>
-        <div className="flex items-baseline justify-between gap-4">
-          <Label>Password</Label>
-          <Link href="/forgot-password" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
-            Forgot password?
-          </Link>
-        </div>
-        <PasswordInput name="password" autoComplete="current-password" />
-        <FieldError />
-      </Field>
+        <Field error={errors.password}>
+          <div className="flex items-baseline justify-between gap-4">
+            <Label>Password</Label>
+            <Link
+              href="/forgot-password"
+              className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <PasswordInput name="password" autoComplete="current-password" />
+          <FieldError />
+        </Field>
 
-      <Button type="submit" variant="accent" size="lg" loading={submitting} loadingLabel="Logging in…" className="mt-1 w-full">
-        Log in
-      </Button>
-
-      <p className="text-center text-sm text-muted-foreground">
-        New to SENEXA?{" "}
-        <Link
-          href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
-          className="font-medium text-accent underline underline-offset-4"
+        <Button
+          type="submit"
+          variant="accent"
+          size="lg"
+          loading={submitting}
+          loadingLabel="Logging in…"
+          className="mt-1 w-full"
         >
-          Create a free account
-        </Link>
-      </p>
-    </form>
+          Log in
+        </Button>
+
+        <p className="text-center text-sm text-muted-foreground">
+          New to SENEXA?{" "}
+          <Link
+            href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
+            className="font-medium text-accent underline underline-offset-4"
+          >
+            Create a free account
+          </Link>
+        </p>
+      </form>
+    </>
   );
 }

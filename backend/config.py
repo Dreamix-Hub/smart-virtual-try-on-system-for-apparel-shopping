@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True  # STARTTLS on 587; set false and use port 465 for implicit TLS
     smtp_ssl: bool = False
 
+    # Google sign-in (OAuth client of type "Web application" in Google Cloud). Leave unset to
+    # hide the button. Authorised redirect URI: {FRONTEND_URL}/api/auth/google/callback
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
     # Rate limiting for auth endpoints. "memory" is per-process: local dev and tests only.
     rate_limit_backend: Literal["redis", "memory"] = "redis"
 

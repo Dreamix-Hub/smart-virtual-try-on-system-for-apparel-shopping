@@ -10,11 +10,12 @@ import { FREE_TRYONS } from "@/lib/pricing";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, signup } from "@/lib/api/auth";
 import { FormAlert } from "./form-alert";
 import { CheckInbox } from "./check-inbox";
+import { GoogleSignIn } from "./google-sign-in";
 import { PasswordInput } from "./password-input";
 
 type Errors = { email?: React.ReactNode; password?: string; form?: string };
 
-export function SignupForm({ next }: { next: string }) {
+export function SignupForm({ next, google = false }: { next: string; google?: boolean }) {
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Errors>({});
   const [submitting, setSubmitting] = React.useState(false);
@@ -38,10 +39,8 @@ export function SignupForm({ next }: { next: string }) {
     const found: Errors = {};
     if (!email) found.email = "Enter your email address.";
     else if (!emailRef.current?.validity.valid) found.email = "Enter an email address like name@example.com.";
-    if (password.length < PASSWORD_MIN_LENGTH)
-      found.password = `Use at least ${PASSWORD_MIN_LENGTH} characters.`;
-    else if (password.length > PASSWORD_MAX_LENGTH)
-      found.password = `Use at most ${PASSWORD_MAX_LENGTH} characters.`;
+    if (password.length < PASSWORD_MIN_LENGTH) found.password = `Use at least ${PASSWORD_MIN_LENGTH} characters.`;
+    else if (password.length > PASSWORD_MAX_LENGTH) found.password = `Use at most ${PASSWORD_MAX_LENGTH} characters.`;
     setErrors(found);
     if (found.email || found.password) {
       (form.elements.namedItem(found.email ? "email" : "password") as HTMLInputElement).focus();
@@ -50,7 +49,11 @@ export function SignupForm({ next }: { next: string }) {
 
     setSubmitting(true);
     try {
-      const user = await signup({ email, password, full_name: fullName || undefined });
+      const user = await signup({
+        email,
+        password,
+        full_name: fullName || undefined,
+      });
       setSentTo(user.email);
     } catch (error) {
       setSubmitting(false);
@@ -78,46 +81,60 @@ export function SignupForm({ next }: { next: string }) {
 
   return (
     <>
-    <h1 className="font-display text-4xl text-foreground">Create your account</h1>
-    <p className="mb-8 mt-2 text-muted-foreground">Get {FREE_TRYONS} free try-ons. No card needed.</p>
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
-      {errors.form && <FormAlert ref={alertRef}>{errors.form}</FormAlert>}
+      <h1 className="font-display text-4xl text-foreground">Create your account</h1>
+      <p className="mb-8 mt-2 text-muted-foreground">Get {FREE_TRYONS} free try-ons. No card needed.</p>
+      {google && <GoogleSignIn next={next} className="mb-6" />}
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+        {errors.form && <FormAlert ref={alertRef}>{errors.form}</FormAlert>}
 
-      <Field>
-        <Label optional>Name</Label>
-        <Input name="full_name" autoComplete="name" maxLength={120} autoFocus />
-      </Field>
+        <Field>
+          <Label optional>Name</Label>
+          <Input name="full_name" autoComplete="name" maxLength={120} autoFocus />
+        </Field>
 
-      <Field error={errors.email ? "invalid" : undefined}>
-        <Label>Email</Label>
-        <Input ref={emailRef} name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} />
-        <FieldError>{errors.email}</FieldError>
-      </Field>
+        <Field error={errors.email ? "invalid" : undefined}>
+          <Label>Email</Label>
+          <Input ref={emailRef} name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} />
+          <FieldError>{errors.email}</FieldError>
+        </Field>
 
-      <Field error={errors.password}>
-        <Label>Password</Label>
-        <PasswordInput name="password" autoComplete="new-password" maxLength={PASSWORD_MAX_LENGTH} />
-        <FieldHint>At least {PASSWORD_MIN_LENGTH} characters. A short phrase is easy to remember.</FieldHint>
-        <FieldError />
-      </Field>
+        <Field error={errors.password}>
+          <Label>Password</Label>
+          <PasswordInput name="password" autoComplete="new-password" maxLength={PASSWORD_MAX_LENGTH} />
+          <FieldHint>At least {PASSWORD_MIN_LENGTH} characters. A short phrase is easy to remember.</FieldHint>
+          <FieldError />
+        </Field>
 
-      <Button type="submit" variant="accent" size="lg" loading={submitting} loadingLabel="Creating account…" className="mt-1 w-full">
-        Create account
-      </Button>
+        <Button
+          type="submit"
+          variant="accent"
+          size="lg"
+          loading={submitting}
+          loadingLabel="Creating account…"
+          className="mt-1 w-full"
+        >
+          Create account
+        </Button>
 
-      <p className="text-center text-xs text-muted-foreground">
-        By creating an account you agree to our{" "}
-        <Link href="/terms" className="underline underline-offset-4">Terms</Link> and{" "}
-        <Link href="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.
-      </p>
+        <p className="text-center text-xs text-muted-foreground">
+          By creating an account you agree to our{" "}
+          <Link href="/terms" className="underline underline-offset-4">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-4">
+            Privacy Policy
+          </Link>
+          .
+        </p>
 
-      <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link href={loginHref} className="font-medium text-accent underline underline-offset-4">
-          Log in
-        </Link>
-      </p>
-    </form>
+        <p className="text-center text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <Link href={loginHref} className="font-medium text-accent underline underline-offset-4">
+            Log in
+          </Link>
+        </p>
+      </form>
     </>
   );
 }
