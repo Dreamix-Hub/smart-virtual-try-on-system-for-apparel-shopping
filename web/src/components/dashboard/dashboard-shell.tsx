@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, LogOut, Menu, X } from "lucide-react";
+import { ArrowLeft, LogOut, Menu, Wallet, X } from "lucide-react";
 import { useSession } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
@@ -153,6 +153,15 @@ function AccountCard({ user }: { user: User }) {
 
   return (
     <div className="shrink-0 border-t border-border p-3">
+      <Link
+        href="/dashboard/credits"
+        className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <span className="flex items-center gap-2 text-muted-foreground">
+          <Wallet aria-hidden="true" className="size-4" /> Credits
+        </span>
+        <span className="font-semibold tabular-nums text-foreground">{user.credit_balance}</span>
+      </Link>
       <div className="flex items-center gap-3 rounded-lg px-3 py-2">
         <span
           aria-hidden="true"

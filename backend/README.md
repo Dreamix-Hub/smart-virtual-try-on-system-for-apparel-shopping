@@ -31,6 +31,8 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 | `POST /api/auth/reset-password` | `{token, password}` → sets the password, marks the email verified, signs out every session (204). |
 | `PATCH /api/auth/me` | `{full_name}` → updated user. |
 | `POST /api/auth/change-password` | `{current_password, new_password}` → 204; signs out every other device. 400 `WRONG_PASSWORD`, 400 `NO_PASSWORD` (Google-only account: use forgot-password to add one). 10 per 15 min. |
+| `GET /api/credits` | `{balance}` for the signed-in user. |
+| `GET /api/credits/transactions?limit=20&before=<id>` | Credit history, newest first: `{items, next_before}`. |
 | `GET /api/auth/providers` | `{password, google}`: which sign-in buttons the website shows. |
 | `GET /api/auth/google/start?next=/path` | Redirects to Google's account chooser (browser navigation, not fetch). |
 | `GET /api/auth/google/callback` | Google redirects back here; signs in and redirects to `FRONTEND_URL` + `next`, or to `/login?error=<code>`. |
@@ -39,6 +41,7 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 - **Only verified accounts can use SENEXA.** Sign-up creates the account and emails a link but does not sign in; log-in answers 403 `EMAIL_NOT_VERIFIED` until the link is opened; opening it signs the user in. Sessions of unverified accounts are ignored, so every route behind `get_current_user` gets a verified, active user.
 - Sign-up emails a verification link (valid 24 hours). Reset links are valid 60 minutes. Links are single-use, only the newest one works, and only a SHA-256 of each token is stored (`email_tokens` table).
 - Google sign-in: authorization-code flow with PKCE, a one-time `state` and `nonce` held in a 10-minute cookie scoped to `/api/auth/google`. The ID token comes straight from Google's token endpoint over HTTPS (signature check not needed for this flow; issuer, audience, expiry and nonce are checked). Accounts are matched by Google id (`users.google_sub`), then by email; Google must report the email verified. Linking to an email that was signed up but never confirmed drops that account's password, so a squatter can't keep access. Google-only accounts have no password; "forgot password" adds one.
+- Credits (1 credit = 1 try-on): only `services/credits.py` changes a balance, with one atomic `UPDATE … WHERE credit_balance + amount >= 0` plus a ledger row, so simultaneous try-ons can't overspend. Idempotency keys make retries safe (`tryon:<id>`, `signup-bonus:<user id>`). Every account gets `SIGNUP_BONUS_CREDITS` (default 3) once, when its email becomes verified (confirm link, Google, or reset link); the migration gave them to accounts verified earlier.
 - Email: `EMAIL_BACKEND=console` prints messages, links included, to the backend log, so local development needs no mail account. `EMAIL_BACKEND=smtp` sends through any SMTP provider (see `.env.example`); for Brevo use `smtp-relay.brevo.com:587`, the SMTP login shown under SMTP & API → SMTP (it ends in `@smtp-brevo.com`), an SMTP key (`xsmtpsib-…`) as the password, and a sender address verified in Brevo as `EMAIL_FROM`. Links point at `FRONTEND_URL`.
 - Passwords: Argon2id, 8–128 characters, no composition rules. Old hashes are upgraded on login.
 - Rate limits (429 `TOO_MANY_REQUESTS` with `Retry-After`): signup 10/hour per IP; login 10 per 15 min per IP + email, 50 per 15 min per IP. Uses Redis (`RATE_LIMIT_BACKEND=redis`); `memory` is for local dev only.
@@ -60,6 +63,7 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 | `users` | One account for the website and the developer API. Email is stored lower-case and unique. `password_hash` is empty for Google-only accounts; `email_verified_at` is empty until verified. |
 | `email_tokens` | Single-use links for email verification and password reset: SHA-256 of the token, purpose, expiry, used time. |
 | `users.google_sub` | Google's account id for users who signed in with Google (unique). |
+| `credit_transactions` | Append-only credit ledger: amount (+/−), balance after, kind (signup_bonus, purchase, tryon, refund, adjustment), idempotency key. `users.credit_balance` is the running total (never below 0). |
 | `sessions` | Signed-in browsers. Stores only a SHA-256 of the cookie token, with expiry, user agent and IP. Deleting a row logs that browser out. |
 
 ### Changing the schema

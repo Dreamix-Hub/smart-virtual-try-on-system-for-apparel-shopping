@@ -10,6 +10,8 @@ export type User = {
   /** false for accounts that only sign in with Google. */
   has_password: boolean;
   google_linked: boolean;
+  /** 1 credit = 1 try-on. */
+  credit_balance: number;
   created_at: string;
 };
 

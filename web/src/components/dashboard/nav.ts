@@ -15,7 +15,7 @@ export const dashboardNav: NavGroup[] = [
   },
   {
     label: "Billing",
-    items: [{ label: "Credits", href: "/dashboard/credits", icon: Wallet, soon: true }],
+    items: [{ label: "Credits", href: "/dashboard/credits", icon: Wallet }],
   },
   {
     label: "Developers",

@@ -26,6 +26,7 @@ from repositories.users import (
     get_user_by_google_sub,
 )
 from routers.auth import start_session
+from services.credits import mark_email_verified
 from services.google_oauth import (
     AuthRequest,
     GoogleAuthError,
@@ -159,8 +160,8 @@ async def resolve_user(db: AsyncSession, identity: GoogleIdentity) -> tuple[User
             # proved this person does, so they get the account, and the unproven password
             # (which could be a squatter's) stops working.
             user.password_hash = None
-            user.email_verified_at = now
             await revoke_all_sessions(db, user.id)
+        await mark_email_verified(db, user)
         user.google_sub = identity.sub
         if not user.full_name and identity.name:
             user.full_name = identity.name
@@ -172,4 +173,5 @@ async def resolve_user(db: AsyncSession, identity: GoogleIdentity) -> tuple[User
         )
     except EmailAlreadyRegisteredError:  # a sign-up with this email landed at the same moment
         return None, "google_failed"
+    await mark_email_verified(db, user)  # the free credits
     return user, None
