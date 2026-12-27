@@ -36,12 +36,20 @@ async def count_active(db: AsyncSession, user_id: uuid.UUID) -> int:
 
 
 async def create(
-    db: AsyncSession, user: User, category: GarmentCategory, catalog_garment_id: uuid.UUID | None = None
+    db: AsyncSession,
+    user: User,
+    category: GarmentCategory,
+    catalog_garment_id: uuid.UUID | None = None,
+    api_key_id: uuid.UUID | None = None,
 ) -> TryOn:
     """Insert the try-on and charge its credit in one transaction (the caller commits).
     Raises credits.InsufficientCreditsError."""
     tryon = TryOn(
-        user_id=user.id, category=category, status=TryOnStatus.PENDING, catalog_garment_id=catalog_garment_id
+        user_id=user.id,
+        category=category,
+        status=TryOnStatus.PENDING,
+        catalog_garment_id=catalog_garment_id,
+        api_key_id=api_key_id,
     )
     db.add(tryon)
     await db.flush()

@@ -72,7 +72,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKey[] }) {
             <CardDescription>
               {keys.length === 0
                 ? "You have no active keys."
-                : `${keys.length} of ${MAX_ACTIVE_KEYS} keys. Every key spends the credits of your account.`}
+                : `${keys.length} active ${keys.length === 1 ? "key" : "keys"} · up to ${MAX_ACTIVE_KEYS} at a time. Revoked keys don't count. Every key spends your account's credits.`}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -431,7 +431,7 @@ function QuickStart() {
           </CardTitle>
           <CardDescription>
             Call the API from your server with the key in the Authorization header. This call shows the credits your key
-            can spend. Try-ons over the API and full docs come next.
+            can spend. To start a try-on, POST a photo to /api/v1/tryons. Full docs come next.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

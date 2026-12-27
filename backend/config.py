@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     tryon_max_active_per_user: int = 2
     tryon_ml_timeout_seconds: float = 180.0
 
+    # Developer API (/api/v1). Requests per minute per key, and try-ons per hour per key.
+    # API try-ons may run more at once than the website's tryon_max_active_per_user.
+    api_requests_per_minute: int = 120
+    api_tryons_per_hour: int = 300
+    api_max_active_tryons: int = 5
+
     # Free credits every account gets once, when its email is verified (1 credit = 1 try-on).
     signup_bonus_credits: int = 3
 
