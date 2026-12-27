@@ -21,7 +21,7 @@ const shortcuts = [
     href: "/dashboard/credits",
     icon: Wallet,
     title: "Credits",
-    text: `Start with ${FREE_TRYONS} free try-ons. Top up with a credit pack when you need more.`,
+    text: `Every confirmed account gets ${FREE_TRYONS} free try-ons. Top up with a credit pack when you need more.`,
   },
   {
     href: "/dashboard/developers",
@@ -69,7 +69,11 @@ export default async function DashboardPage() {
                 <span className="flex size-10 items-center justify-center rounded-full bg-muted text-foreground">
                   <item.icon aria-hidden="true" className="size-5" />
                 </span>
-                <span className="font-display text-xl text-foreground">{item.title}</span>
+                <span className="font-display text-xl text-foreground">
+                  {item.href === "/dashboard/credits" && user
+                    ? `${user.credit_balance} ${user.credit_balance === 1 ? "credit" : "credits"}`
+                    : item.title}
+                </span>
                 <span className="text-sm text-muted-foreground">{item.text}</span>
               </Link>
             </Card>

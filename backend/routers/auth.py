@@ -54,6 +54,7 @@ from services.email import (
     send_safely,
     verification_email,
 )
+from services.credits import mark_email_verified
 from services.google_oauth import is_configured as google_is_configured
 from services.passwords import hash_password, needs_rehash, verify_password
 from services.rate_limit import RateLimiter, get_rate_limiter
@@ -257,8 +258,7 @@ async def verify_email(
     user = await get_user_by_id(db, user_id) if user_id else None
     if user is None:
         raise InvalidTokenException()
-    if user.email_verified_at is None:
-        user.email_verified_at = datetime.now(timezone.utc)
+    await mark_email_verified(db, user)  # also gives the free credits, once
     if not user.is_active:
         await db.commit()
         raise AccountDisabledException()
@@ -302,8 +302,7 @@ async def reset_password(body: ResetPasswordRequest, response: Response, db: Asy
         raise InvalidTokenException()
 
     user.password_hash = hash_password(body.password)
-    if user.email_verified_at is None:  # opening the link proves they own the inbox
-        user.email_verified_at = datetime.now(timezone.utc)
+    await mark_email_verified(db, user)  # opening the link proves they own the inbox
     await invalidate_tokens(db, user.id, EmailTokenPurpose.RESET_PASSWORD)
     await revoke_all_sessions(db, user.id)
     await db.commit()

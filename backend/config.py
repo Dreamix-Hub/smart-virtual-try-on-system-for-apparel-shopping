@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True  # STARTTLS on 587; set false and use port 465 for implicit TLS
     smtp_ssl: bool = False
 
+    # Free credits every account gets once, when its email is verified (1 credit = 1 try-on).
+    signup_bonus_credits: int = 3
+
     # Google sign-in (OAuth client of type "Web application" in Google Cloud). Leave unset to
     # hide the button. Authorised redirect URI: {FRONTEND_URL}/api/auth/google/callback
     google_client_id: str | None = None

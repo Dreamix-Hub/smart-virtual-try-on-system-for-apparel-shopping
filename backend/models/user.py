@@ -16,4 +16,5 @@ class UserRead(BaseModel):
     is_active: bool
     has_password: bool
     google_linked: bool
+    credit_balance: int
     created_at: datetime
