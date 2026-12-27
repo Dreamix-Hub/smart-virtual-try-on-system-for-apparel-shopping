@@ -17,6 +17,7 @@ from routers.credits import router as credits_router
 from routers.google_auth import router as google_auth_router
 from routers.tryons import router as tryons_router
 from routers.v1 import router as v1_router
+from routers.admin import router as admin_router
 
 
 @asynccontextmanager
@@ -53,6 +54,7 @@ app.include_router(tryons_router, tags=['try-ons'], prefix='/api/tryons')
 app.include_router(catalog_router, tags=['catalogue'], prefix='/api/catalog')
 app.include_router(api_keys_router, tags=['api keys'], prefix='/api/keys')
 app.include_router(v1_router, tags=['developer api v1'], prefix='/api/v1')
+app.include_router(admin_router, tags=['admin'], prefix='/api/admin')
 
 
 @app.get('/')

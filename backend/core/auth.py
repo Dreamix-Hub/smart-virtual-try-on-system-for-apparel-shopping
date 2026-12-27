@@ -5,6 +5,7 @@ from datetime import timedelta
 from fastapi import Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.admin_exceptions import NotAdminException
 from common.auth_exceptions import NotAuthenticatedException
 from config import settings
 from db.models import User
@@ -60,6 +61,13 @@ async def get_current_user(user: User | None = Depends(get_optional_user)) -> Us
     """Dependency for protected routes: the signed-in, active, verified user, or 401."""
     if user is None:
         raise NotAuthenticatedException()
+    return user
+
+
+async def get_admin_user(user: User = Depends(get_current_user)) -> User:
+    """Dependency for admin routes: a signed-in admin, or 401 (signed out) / 403 (not an admin)."""
+    if not user.is_admin:
+        raise NotAdminException()
     return user
 
 

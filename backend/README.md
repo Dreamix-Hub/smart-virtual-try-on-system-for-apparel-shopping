@@ -84,6 +84,28 @@ Signed-in, verified users only. Each try-on costs 1 credit, taken when it starts
 - `error_message` is safe to show to the user; the technical cause is logged and kept in `tryons.failure_detail`.
 - Storage and the ML service sit behind small interfaces (`services/image_storage.py`, `services/ml_client.py`) that tests replace with fakes.
 
+## Admin
+
+Admins see every account in the dashboard (`/dashboard/admin`): overview numbers, accounts, credit changes and failed try-ons. Make the first admin from the command line, inside `backend/` (the account must exist and have a verified email):
+
+```bash
+uv run python -m scripts.make_admin you@example.com
+uv run python -m scripts.make_admin you@example.com --revoke   # back to a normal user
+```
+
+After that, admins can make other admins from an account's page. Every route below needs a signed-in admin: 401 signed out, 403 `NOT_ADMIN` for everyone else.
+
+| Endpoint | What it does |
+|----------|--------------|
+| `GET /api/admin/stats` | Accounts (total, verified, new this week, disabled, admins), try-ons (24 h, 7 days, done, failed, via the API), credits spent in 7 days, active API keys, try-ons per day for 14 days, and the 10 latest admin actions. |
+| `GET /api/admin/users?q=&status=&role=&limit=&offset=` | Accounts, newest first, with `tryon_count`, and `total`. `q` searches email and name (or an exact id); `status` is `active`, `unverified` or `disabled`; `role` is `user` or `admin`. |
+| `GET /api/admin/users/{id}` | One account: its numbers, the latest 20 credit changes and 10 try-ons (with `failure_detail`), and admin actions on it. 404 `USER_NOT_FOUND`. |
+| `PATCH /api/admin/users/{id}` | `{is_active}` disables (signs it out everywhere and stops its API keys) or enables the account; `{role}` makes it `admin` or `user`. 409 `CANNOT_CHANGE_SELF` on your own account. |
+| `POST /api/admin/users/{id}/credits` | `{amount, reason, request_id}`: add (positive) or remove (negative) up to 1000 credits, as an `adjustment` in the ledger. `reason` is shown to the account holder. The same `request_id` applies once. 409 `BALANCE_TOO_LOW` if removing more than the balance. |
+| `GET /api/admin/tryons?status=&limit=&offset=` | Try-ons of every account, newest first, `failed` by default: owner's email, API key, the technical `failure_detail`, and whether the credit was `refunded`. |
+
+Every change an admin makes is written to `admin_actions` (who, what, to whom, when), in the same transaction as the change.
+
 ## Database
 
 - SQLAlchemy 2 (async, asyncpg) with Alembic migrations in `migrations/`.

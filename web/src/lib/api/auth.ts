@@ -12,6 +12,8 @@ export type User = {
   google_linked: boolean;
   /** 1 credit = 1 try-on. */
   credit_balance: number;
+  /** "admin" opens the admin pages (phase F). */
+  role: "user" | "admin";
   created_at: string;
 };
 

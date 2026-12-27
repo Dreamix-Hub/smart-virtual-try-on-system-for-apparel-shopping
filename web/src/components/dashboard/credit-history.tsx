@@ -53,7 +53,8 @@ export function CreditHistory({ initial }: { initial: { items: CreditTransaction
     <div className="flex flex-col gap-4">
       <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
         {items.map((t) => {
-          const Icon = kindIcon[t.kind] ?? Plus;
+          // An admin can remove credits too: an adjustment shows its own direction.
+          const Icon = t.kind === "adjustment" && t.amount < 0 ? Minus : (kindIcon[t.kind] ?? Plus);
           const date = new Date(t.created_at);
           const positive = t.amount > 0;
           return (

@@ -1,4 +1,16 @@
-import { History, KeyRound, LayoutDashboard, Settings, Shirt, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import {
+  History,
+  KeyRound,
+  LayoutDashboard,
+  Settings,
+  Shield,
+  Shirt,
+  Sparkles,
+  TriangleAlert,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 export type NavItem = {
   label: string;
@@ -45,3 +57,13 @@ export const dashboardNav: NavGroup[] = [
     items: [{ label: "Settings", href: "/dashboard/settings", icon: Settings }],
   },
 ];
+
+/** Shown only to admins (the pages also check, and the backend refuses everyone else). */
+export const adminNav: NavGroup = {
+  label: "Admin",
+  items: [
+    { label: "Overview", href: "/dashboard/admin", icon: Shield, match: (pathname) => pathname === "/dashboard/admin" },
+    { label: "Accounts", href: "/dashboard/admin/users", icon: Users },
+    { label: "Failed try-ons", href: "/dashboard/admin/tryons", icon: TriangleAlert },
+  ],
+};
