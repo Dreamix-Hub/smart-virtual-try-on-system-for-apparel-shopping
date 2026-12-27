@@ -1,22 +1,23 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiSample, sampleLanguages, type SampleLanguage } from "@/lib/api-samples";
+import { useApiBase } from "@/lib/use-api-base";
 import { cn } from "@/lib/utils";
 
-/** "Start a try-on from your server" in curl, JavaScript and Python, as tabs. */
-export function CodeSamples() {
-  const [api, setApi] = React.useState("https://your-senexa-address/api/v1");
+/** "Start a try-on from your server" in curl, JavaScript and Python, as tabs. On the docs
+ * page itself, `docsLink` is off. */
+export function CodeSamples({ docsLink = true }: { docsLink?: boolean }) {
+  const api = useApiBase();
   const [language, setLanguage] = React.useState<SampleLanguage>("curl");
   const [copied, setCopied] = React.useState(false);
   const [copyFailed, setCopyFailed] = React.useState(false);
   const tabRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const codeRef = React.useRef<HTMLPreElement>(null);
-
-  React.useEffect(() => setApi(`${window.location.origin}/api/v1`), []);
 
   const code = apiSample(language, api);
   const current = sampleLanguages.find((l) => l.id === language)!;
@@ -142,7 +143,17 @@ export function CodeSamples() {
           </p>
           <p className="text-sm text-muted-foreground">
             Check a key and its credits any time with{" "}
-            <code className="font-mono text-foreground">GET {api}/account</code>. Full API docs are coming soon.
+            <code className="font-mono text-foreground">GET {api}/account</code>.
+            {docsLink && (
+              <>
+                {" "}
+                Every endpoint, error and limit is in the{" "}
+                <Link href="/developers" className="text-accent underline underline-offset-4 hover:text-accent-hover">
+                  API docs
+                </Link>
+                .
+              </>
+            )}
           </p>
         </CardContent>
       </section>

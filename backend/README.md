@@ -14,6 +14,10 @@ uv run fastapi dev main.py    # http://localhost:8000, docs at /docs
 
 Health checks: `GET /health` (process up) and `GET /health/db` (Postgres reachable, 503 if not).
 
+## Responses
+
+Every answer is JSON: `{"status": true, "data": ...}` on success, and `{"status": false, "error": {"code", "message"}}` on any error, FastAPI's own included (`core/exceptions.py`): a missing or bad field is 422 `VALIDATION_ERROR` naming the field, an unknown address 404 `NOT_FOUND`, a wrong method 405 `METHOD_NOT_ALLOWED`, an unexpected failure 500 `INTERNAL_SERVER_ERROR`. The public API docs for developers are at `/developers` on the website (`web/src/app/(marketing)/developers/page.tsx`): keep them in step with `routers/v1.py`.
+
 ## Auth (email + password)
 
 Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cookie (`senexa_session`, 30 days) holding a random token. The browser frontend should call the API through a same-site proxy (Next.js rewrites) so the cookie is first-party.
