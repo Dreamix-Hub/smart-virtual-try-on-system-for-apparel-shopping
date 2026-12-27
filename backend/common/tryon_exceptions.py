@@ -24,3 +24,12 @@ class TooManyActiveTryOnsException(AppException):
 class TryOnNotFoundException(AppException):
     def __init__(self) -> None:
         super().__init__(msg="Try-on not found.", code="TRYON_NOT_FOUND", status_code=status.HTTP_404_NOT_FOUND)
+
+
+class TryOnInProgressException(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            msg="This try-on is still being created. You can delete it once it's finished.",
+            code="TRYON_IN_PROGRESS",
+            status_code=status.HTTP_409_CONFLICT,
+        )

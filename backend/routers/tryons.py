@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -11,6 +11,7 @@ from common.auth_exceptions import TooManyRequestsException
 from common.tryon_exceptions import (
     InsufficientCreditsException,
     TooManyActiveTryOnsException,
+    TryOnInProgressException,
     TryOnNotFoundException,
 )
 from config import settings
@@ -97,3 +98,25 @@ async def get_tryon(tryon_id: uuid.UUID, user: User = Depends(get_current_user),
     if tryon is None or tryon.user_id != user.id:
         raise TryOnNotFoundException()
     return SuccessResponse(data=TryOnRead.model_validate(tryon))
+
+
+@router.delete("/{tryon_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_tryon(
+    tryon_id: uuid.UUID,
+    background: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    storage: ImageStorage = Depends(get_image_storage),
+):
+    """Delete a finished try-on and its photos for good. Credits are not affected: the
+    ledger keeps its entries. 409 while it is still being created; 404 if not yours."""
+    await tryons.expire_stale(db, user.id)
+    try:
+        urls = await tryons.delete(db, user.id, tryon_id)
+    except tryons.TryOnStillRunningError:
+        raise TryOnInProgressException()
+    if urls is None:
+        raise TryOnNotFoundException()
+    await db.commit()
+    background.add_task(tryons.delete_images, urls, storage)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

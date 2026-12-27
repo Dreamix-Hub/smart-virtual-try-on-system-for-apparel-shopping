@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/api/auth";
 import { downloadUrl, isFinished, type TryOn } from "@/lib/api/tryons";
 import { categoryName } from "./category-picker";
+import { DeleteTryOn } from "./delete-tryon";
 import { formatTryOnDate, StatusBadge, TryOnDone, TryOnFailed, TryOnProgress, useTryOnPolling } from "./tryon-view";
 
 /** One try-on at its own address: keeps polling while it renders, then shows the outcome. */
@@ -69,6 +70,7 @@ export function TryOnResult({ initial }: { initial: TryOn }) {
                   <Shirt aria-hidden="true" /> Try another garment
                 </Link>
               </Button>
+              <DeleteTryOn tryonId={tryon.id} />
             </>
           }
           footer={<p className="text-xs text-muted-foreground">This try-on used 1 credit.</p>}
@@ -78,11 +80,14 @@ export function TryOnResult({ initial }: { initial: TryOn }) {
           tryon={tryon}
           headingRef={headingRef}
           actions={
-            <Button asChild variant="accent">
-              <Link href="/dashboard/try-on">
-                <Sparkles aria-hidden="true" /> Start a new try-on
-              </Link>
-            </Button>
+            <>
+              <Button asChild variant="accent">
+                <Link href="/dashboard/try-on">
+                  <Sparkles aria-hidden="true" /> Start a new try-on
+                </Link>
+              </Button>
+              <DeleteTryOn tryonId={tryon.id} />
+            </>
           }
         />
       ) : (

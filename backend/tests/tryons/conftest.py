@@ -22,6 +22,7 @@ def image_bytes(size=(600, 900), mode="RGB", fmt="PNG") -> bytes:
 class FakeStorage:
     def __init__(self) -> None:
         self.uploads: list[tuple[str, bytes]] = []
+        self.deleted: list[str] = []
         self.fail = False
 
     async def upload(self, data: bytes, folder: str) -> str:
@@ -29,6 +30,9 @@ class FakeStorage:
             raise RuntimeError("cloudinary is down")
         self.uploads.append((folder, data))
         return f"https://img.test/{folder}/{len(self.uploads)}.jpg"
+
+    async def delete(self, url: str) -> None:
+        self.deleted.append(url)
 
 
 class FakeML:
