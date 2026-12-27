@@ -32,6 +32,7 @@ async def get_api_key(
     if key is None:
         raise InvalidApiKeyException()
     await db.commit()  # keep last_used_at even if the endpoint fails later
+    request.state.api_key = key  # for the usage log (middleware)
     retry_after = await limiter.hit(f"api:key:{key.id}", settings.api_requests_per_minute, 60)
     if retry_after is not None:
         raise ApiRateLimitedException(settings.api_requests_per_minute, retry_after)

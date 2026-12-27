@@ -32,3 +32,42 @@ export function renameApiKey(id: string, name: string) {
 export function revokeApiKey(id: string) {
   return apiFetch<void>(`/api/keys/${id}`, { method: "DELETE" });
 }
+
+/** Mirrors ApiUsage in backend/models/api_keys.py. Dates are "YYYY-MM-DD" in `timezone`. */
+export type UsageDay = { date: string; requests: number; errors: number; tryons: number; credits: number };
+export type UsageTotals = Omit<UsageDay, "date">;
+export type UsageByKey = {
+  id: string;
+  name: string;
+  start: string;
+  revoked: boolean;
+  requests: number;
+  tryons: number;
+};
+export type ApiUsage = { days: UsageDay[]; totals: UsageTotals; keys: UsageByKey[]; timezone: string };
+export type ApiRequestLog = {
+  id: number;
+  key_name: string;
+  method: string;
+  path: string;
+  status_code: number;
+  duration_ms: number;
+  created_at: string;
+};
+
+export const USAGE_PERIODS = [7, 30, 90] as const;
+export type UsagePeriod = (typeof USAGE_PERIODS)[number];
+
+function usageQuery(params: Record<string, string | number | undefined>) {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) if (value !== undefined) query.set(name, String(value));
+  return query.toString();
+}
+
+export function getApiUsage(days: UsagePeriod, keyId?: string) {
+  return apiFetch<ApiUsage>(`/api/keys/usage?${usageQuery({ days, key_id: keyId })}`);
+}
+
+export function getRecentApiRequests(keyId?: string, limit = 20) {
+  return apiFetch<ApiRequestLog[]>(`/api/keys/usage/requests?${usageQuery({ limit, key_id: keyId })}`);
+}

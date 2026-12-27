@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core import api_usage_middleware
 from core.exceptions import register_exception_handlers
 from core.logging_config import logger
 from db.session import engine, get_db
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 register_exception_handlers(app)
+api_usage_middleware.install(app)
 
 origins = [
     "http://localhost",

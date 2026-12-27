@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -39,3 +39,46 @@ class ApiAccount(BaseModel):
 
     credit_balance: int
     key_name: str
+
+
+class UsageDay(BaseModel):
+    date: date
+    requests: int
+    errors: int  # 4xx and 5xx answers, including rate limits
+    tryons: int  # started over the API
+    credits: int  # spent on those try-ons (failed ones are refunded)
+
+
+class UsageTotals(BaseModel):
+    requests: int
+    errors: int
+    tryons: int
+    credits: int
+
+
+class UsageByKey(BaseModel):
+    id: uuid.UUID
+    name: str
+    start: str
+    revoked: bool
+    requests: int
+    tryons: int
+
+
+class ApiUsage(BaseModel):
+    """GET /api/keys/usage: the account's (or one key's) API use, day by day."""
+
+    days: list[UsageDay]
+    totals: UsageTotals
+    keys: list[UsageByKey]
+    timezone: str
+
+
+class ApiRequestRead(BaseModel):
+    id: int
+    key_name: str
+    method: str
+    path: str
+    status_code: int
+    duration_ms: int
+    created_at: datetime

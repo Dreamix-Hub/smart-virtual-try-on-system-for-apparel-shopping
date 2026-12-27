@@ -39,7 +39,7 @@ function lastUsed(iso: string | null) {
   return `Used ${dateTimeFormat.format(new Date(iso))}`;
 }
 
-export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKey[] }) {
+export function ApiKeysManager({ initialKeys, usage }: { initialKeys: ApiKey[]; usage?: React.ReactNode }) {
   const [keys, setKeys] = React.useState(initialKeys);
   const [created, setCreated] = React.useState<ApiKeyCreated | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
@@ -110,6 +110,8 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKey[] }) {
           </CardContent>
         </section>
       </Card>
+
+      {usage}
 
       <CodeSamples />
     </div>
