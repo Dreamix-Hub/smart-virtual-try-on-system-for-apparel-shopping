@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     api_requests_per_minute: int = 120
     api_tryons_per_hour: int = 300
     api_max_active_tryons: int = 5
+    # Usage charts count days in this time zone. API request logs older than
+    # api_usage_retention_days are deleted.
+    usage_timezone: str = "Asia/Karachi"
+    api_usage_retention_days: int = 90
 
     # Free credits every account gets once, when its email is verified (1 credit = 1 try-on).
     signup_bonus_credits: int = 3
