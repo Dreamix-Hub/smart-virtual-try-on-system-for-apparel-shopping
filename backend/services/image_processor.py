@@ -1,28 +1,34 @@
-from config import settings
-from common.image_exception import LargeImageFileSizeException
-
-from PIL import Image
 from io import BytesIO
 
-async def read_file_size(file) -> bytes:
-    content = await file.read()  # read file content
-    
-    if len(content) > settings.max_image_upload_size_bytes:
+from fastapi import UploadFile
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from common.image_exception import InvalidImageFileFormatException, LargeImageFileSizeException
+from config import settings
+
+TARGET_SIZE = (768, 1024)  # what the try-on model expects (width, height)
+
+
+async def read_upload(file: UploadFile) -> bytes:
+    """Read an upload, refusing anything over the size limit without reading all of it."""
+    limit = settings.max_image_upload_size_bytes
+    content = await file.read(limit + 1)
+    if len(content) > limit:
         raise LargeImageFileSizeException()
+    return content
 
-    # Reset pointer so the same UploadFile can be consumed by Cloudinary upload.
-    await file.seek(0)
-    
-    return content  # return image bytes
 
-def standardize_dimension(content: bytes, target_w=768, target_h=1024) -> bytes:
-    """ convert the image to standard 768x1024 required by our models """
-    with Image.open(BytesIO(content)) as img:
-        # Resize to exact dimensions (768x1024)
-        # This stretches or shrinks to fit exactly
-        resized_img = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
-
-        output = BytesIO()
-        output_format = img.format or "PNG"
-        resized_img.save(output, format=output_format)
-        return output.getvalue()
+def prepare_image(content: bytes) -> bytes:
+    """Decode, apply the phone's rotation (EXIF), convert to RGB, resize to 768x1024 and
+    re-encode as JPEG. Raises InvalidImageFileFormatException for anything that isn't a
+    readable image (including decompression bombs)."""
+    try:
+        with Image.open(BytesIO(content)) as img:
+            img.load()
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            resized = img.resize(TARGET_SIZE, Image.Resampling.LANCZOS)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+        raise InvalidImageFileFormatException()
+    output = BytesIO()
+    resized.save(output, format="JPEG", quality=92)
+    return output.getvalue()
