@@ -38,7 +38,7 @@ export const dashboardNav: NavGroup[] = [
   },
   {
     label: "Developers",
-    items: [{ label: "API keys", href: "/dashboard/developers", icon: KeyRound, soon: true }],
+    items: [{ label: "API keys", href: "/dashboard/developers", icon: KeyRound }],
   },
   {
     label: "Account",
