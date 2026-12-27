@@ -15,8 +15,8 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from db.models import GarmentCategory, TryOn, TryOnStatus, User
-from services import credits
+from db.models import CatalogGarment, GarmentCategory, TryOn, TryOnStatus, User
+from services import catalog, credits
 from services.image_storage import ImageStorage
 from services.ml_client import MLClient, MLServiceError
 
@@ -35,10 +35,14 @@ async def count_active(db: AsyncSession, user_id: uuid.UUID) -> int:
     ) or 0
 
 
-async def create(db: AsyncSession, user: User, category: GarmentCategory) -> TryOn:
+async def create(
+    db: AsyncSession, user: User, category: GarmentCategory, catalog_garment_id: uuid.UUID | None = None
+) -> TryOn:
     """Insert the try-on and charge its credit in one transaction (the caller commits).
     Raises credits.InsufficientCreditsError."""
-    tryon = TryOn(user_id=user.id, category=category, status=TryOnStatus.PENDING)
+    tryon = TryOn(
+        user_id=user.id, category=category, status=TryOnStatus.PENDING, catalog_garment_id=catalog_garment_id
+    )
     db.add(tryon)
     await db.flush()
     await credits.charge_tryon(db, user.id, str(tryon.id))
@@ -101,7 +105,7 @@ async def expire_stale(db: AsyncSession, user_id: uuid.UUID) -> int:
 async def run(
     tryon_id: uuid.UUID,
     person_image: bytes,
-    garment_image: bytes,
+    garment_image: bytes | None,
     *,
     session_scope: SessionScope,
     storage: ImageStorage,
@@ -115,10 +119,21 @@ async def run(
             if tryon is None or tryon.status != TryOnStatus.PENDING:
                 return
             category = tryon.category
+            catalog_garment_id = tryon.catalog_garment_id
 
         try:
             person_url = await storage.upload(person_image, "tryon/person")
-            garment_url = await storage.upload(garment_image, "tryon/garment")
+            if catalog_garment_id is not None:
+                # A catalogue garment: its picture is uploaded once and shared.
+                async with session_scope() as db:
+                    garment = await db.get(CatalogGarment, catalog_garment_id)
+                    if garment is None:
+                        raise LookupError(f"catalogue garment {catalog_garment_id} is gone")
+                    garment_url = await catalog.ensure_uploaded(db, garment, storage)
+                    await db.commit()
+            else:
+                assert garment_image is not None
+                garment_url = await storage.upload(garment_image, "tryon/garment")
         except Exception as exc:
             logger.exception("Try-on %s: image upload failed", tryon_id)
             await _fail(session_scope, tryon_id, UPLOAD_FAILED, f"upload: {type(exc).__name__}: {exc}")
@@ -184,7 +199,9 @@ async def delete(db: AsyncSession, user_id: uuid.UUID, tryon_id: uuid.UUID) -> l
         return None
     if tryon.status in TryOnStatus.active():
         raise TryOnStillRunningError()
-    urls = [u for u in (tryon.person_image_url, tryon.garment_image_url, tryon.result_url) if u]
+    # A catalogue garment's picture is shared by every try-on of it: keep it.
+    garment_url = None if tryon.catalog_garment_id else tryon.garment_image_url
+    urls = [u for u in (tryon.person_image_url, garment_url, tryon.result_url) if u]
     await db.delete(tryon)
     await db.flush()
     return urls

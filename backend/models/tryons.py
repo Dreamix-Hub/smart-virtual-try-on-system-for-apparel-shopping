@@ -12,6 +12,8 @@ class TryOnRead(BaseModel):
     id: uuid.UUID
     status: TryOnStatus
     category: GarmentCategory
+    # Set when the garment was chosen from the catalogue.
+    catalog_garment_id: uuid.UUID | None
     person_image_url: str | None
     garment_image_url: str | None
     result_url: str | None

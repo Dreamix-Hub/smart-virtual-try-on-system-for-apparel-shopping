@@ -2,13 +2,15 @@
 
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from common import SuccessResponse
 from common.auth_exceptions import TooManyRequestsException
 from common.tryon_exceptions import (
+    CatalogGarmentNotFoundException,
+    GarmentChoiceException,
     InsufficientCreditsException,
     TooManyActiveTryOnsException,
     TryOnInProgressException,
@@ -19,7 +21,7 @@ from core.auth import get_current_user
 from db.models import GarmentCategory, TryOn, User
 from db.session import get_db, session_factory
 from models.tryons import TryOnPage, TryOnRead
-from services import tryons
+from services import catalog, tryons
 from services.credits import InsufficientCreditsError
 from services.image_processor import prepare_image, read_upload
 from services.image_storage import ImageStorage, get_image_storage
@@ -40,8 +42,9 @@ def get_session_scope() -> tryons.SessionScope:
 async def create_tryon(
     background: BackgroundTasks,
     person_image: UploadFile,
-    garment_image: UploadFile,
-    category: GarmentCategory = Form(...),
+    garment_image: UploadFile | None = File(None),
+    category: GarmentCategory | None = Form(None),
+    garment_id: uuid.UUID | None = Form(None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     limiter: RateLimiter = Depends(get_rate_limiter),
@@ -49,13 +52,28 @@ async def create_tryon(
     ml: MLClient = Depends(get_ml_client),
     session_scope: tryons.SessionScope = Depends(get_session_scope),
 ):
-    """Start a try-on: a photo of the person, a photo of the garment and its category.
-    Answers 202 straight away; poll GET /api/tryons/{id} until status is done or failed."""
+    """Start a try-on: a photo of the person, and either a garment from the catalogue
+    (`garment_id`) or a photo of the garment with its `category`. Answers 202 straight away;
+    poll GET /api/tryons/{id} until status is done or failed."""
     # Cheap checks first, so a bad request never costs a credit.
+    if garment_id is not None and garment_image is not None:
+        raise GarmentChoiceException("Choose a garment from the catalogue or upload a photo of one, not both.")
+    if garment_id is None and garment_image is None:
+        raise GarmentChoiceException("Choose a garment from the catalogue or upload a photo of one.")
+    catalog_garment = None
+    if garment_id is not None:
+        catalog_garment = await catalog.get_active(db, garment_id)
+        if catalog_garment is None:
+            raise CatalogGarmentNotFoundException()
+        category = catalog_garment.category
+    elif category is None:
+        raise GarmentChoiceException("Say what kind of garment it is: kurta, shalwar kameez or waistcoat.")
     if user.credit_balance < 1:
         raise InsufficientCreditsException()
     person = await run_in_threadpool(prepare_image, await read_upload(person_image))
-    garment = await run_in_threadpool(prepare_image, await read_upload(garment_image))
+    garment = (
+        await run_in_threadpool(prepare_image, await read_upload(garment_image)) if garment_image is not None else None
+    )
 
     retry_after = await limiter.hit(f"tryon:user:{user.id}", *TRYONS_PER_USER)
     if retry_after is not None:
@@ -65,7 +83,7 @@ async def create_tryon(
         raise TooManyActiveTryOnsException(settings.tryon_max_active_per_user)
 
     try:
-        tryon = await tryons.create(db, user, category)
+        tryon = await tryons.create(db, user, category, catalog_garment.id if catalog_garment else None)
     except InsufficientCreditsError:
         await db.rollback()
         raise InsufficientCreditsException()

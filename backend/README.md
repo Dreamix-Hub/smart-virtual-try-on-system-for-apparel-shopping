@@ -54,9 +54,11 @@ Signed-in, verified users only. Each try-on costs 1 credit, taken when it starts
 
 | Endpoint | What it does |
 |----------|--------------|
-| `POST /api/tryons` | Multipart: `person_image`, `garment_image` (JPEG/PNG/WebP, up to 5 MB each) and `category` (`kurta`, `shalwar_kameez`, `waistcoat`) → 202 with the try-on, `status: "pending"`. 402 `INSUFFICIENT_CREDITS`, 400 `INVALID_FILE_FORMAT` / `FILE_SIZE_IS_TOO_LARGE`, 429 `TRYONS_IN_PROGRESS` (more than `TRYON_MAX_ACTIVE_PER_USER`, default 2, still running) or `TOO_MANY_REQUESTS` (30/hour). |
+| `POST /api/tryons` | Multipart: `person_image` plus either `garment_id` (a catalogue garment) or `garment_image` with its `category` (`kurta`, `shalwar_kameez`, `waistcoat`); images JPEG/PNG/WebP up to 5 MB each. 422 `GARMENT_REQUIRED` for both or neither, 404 `CATALOG_GARMENT_NOT_FOUND` → 202 with the try-on, `status: "pending"`. 402 `INSUFFICIENT_CREDITS`, 400 `INVALID_FILE_FORMAT` / `FILE_SIZE_IS_TOO_LARGE`, 429 `TRYONS_IN_PROGRESS` (more than `TRYON_MAX_ACTIVE_PER_USER`, default 2, still running) or `TOO_MANY_REQUESTS` (30/hour). |
 | `GET /api/tryons/{id}` | Poll this every 2–3 s until `status` is `done` (`result_url` set) or `failed` (`error_message` says the credit was refunded). Someone else's try-on is 404. |
 | `GET /api/tryons?limit=20&before=<id>` | The user's try-ons, newest first: `{items, next_before}`. |
+| `GET /api/catalog?category=` | Public. Active catalogue garments in display order: `id, slug, name, description, category, image_url`. |
+| `GET /api/catalog/{slug}/image` | The garment's picture (from `catalog_images/`, cached a day). |
 | `DELETE /api/tryons/{id}` | Deletes a finished try-on and, in the background, its three images from Cloudinary (204). Credits are untouched: the ledger keeps its entries. 409 `TRYON_IN_PROGRESS` while it is still being created; 404 if it isn't yours. |
 
 - Flow (`services/tryons.py`): the request checks the images (and fixes phone rotation, converts to RGB, resizes to 768×1024 JPEG) before any credit is taken, then creates the try-on and charges the credit in one transaction. A background task uploads both images to Cloudinary, calls the ML service (`POST {ML_SERVICE_URL}/api/generate` → `{result_url}`), and records `done` or `failed`. Any failure, including a bug, refunds the credit.
@@ -82,6 +84,7 @@ Signed-in, verified users only. Each try-on costs 1 credit, taken when it starts
 | `users.google_sub` | Google's account id for users who signed in with Google (unique). |
 | `credit_transactions` | Append-only credit ledger: amount (+/−), balance after, kind (signup_bonus, purchase, tryon, refund, adjustment), idempotency key. `users.credit_balance` is the running total (never below 0). |
 | `tryons` | One row per try-on: user, status, category, person/garment/result image URLs, user-facing error and technical failure detail, created and completed times. |
+| `catalog_garments` | Garments to try on without a photo: slug, name, description, category, picture file in `catalog_images/`, the Cloudinary copy made on first use (`uploaded_image_url`), active flag, sort order. Seeded with three placeholders. `tryons.catalog_garment_id` links a try-on to it; deleting such a try-on keeps the shared picture. |
 | `sessions` | Signed-in browsers. Stores only a SHA-256 of the cookie token, with expiry, user agent and IP. Deleting a row logs that browser out. |
 
 ### Changing the schema

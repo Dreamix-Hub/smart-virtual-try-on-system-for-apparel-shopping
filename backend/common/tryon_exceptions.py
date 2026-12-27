@@ -33,3 +33,17 @@ class TryOnInProgressException(AppException):
             code="TRYON_IN_PROGRESS",
             status_code=status.HTTP_409_CONFLICT,
         )
+
+
+class CatalogGarmentNotFoundException(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            msg="That garment isn't in the catalogue any more. Choose another one.",
+            code="CATALOG_GARMENT_NOT_FOUND",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+
+class GarmentChoiceException(AppException):
+    def __init__(self, msg: str) -> None:
+        super().__init__(msg=msg, code="GARMENT_REQUIRED", status_code=422)

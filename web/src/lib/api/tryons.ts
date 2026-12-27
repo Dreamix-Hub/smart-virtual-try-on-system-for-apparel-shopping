@@ -8,6 +8,8 @@ export type TryOn = {
   id: string;
   status: TryOnStatus;
   category: GarmentCategory;
+  /** Set when the garment came from the catalogue. */
+  catalog_garment_id: string | null;
   person_image_url: string | null;
   garment_image_url: string | null;
   result_url: string | null;
@@ -23,12 +25,21 @@ export function isFinished(tryon: TryOn) {
   return tryon.status === "done" || tryon.status === "failed";
 }
 
-/** Starts a try-on (costs 1 credit). Answers straight away with status "pending". */
-export function startTryOn(input: { person: Blob; garment: Blob; category: GarmentCategory }) {
+export type GarmentChoice = { catalogId: string } | { photo: Blob; category: GarmentCategory };
+
+/**
+ * Starts a try-on (costs 1 credit) with a catalogue garment or your own garment photo.
+ * Answers straight away with status "pending".
+ */
+export function startTryOn(input: { person: Blob; garment: GarmentChoice }) {
   const form = new FormData();
   form.append("person_image", input.person, "person.jpg");
-  form.append("garment_image", input.garment, "garment.jpg");
-  form.append("category", input.category);
+  if ("catalogId" in input.garment) {
+    form.append("garment_id", input.garment.catalogId);
+  } else {
+    form.append("garment_image", input.garment.photo, "garment.jpg");
+    form.append("category", input.garment.category);
+  }
   return apiFetch<TryOn>("/api/tryons", { method: "POST", body: form });
 }
 

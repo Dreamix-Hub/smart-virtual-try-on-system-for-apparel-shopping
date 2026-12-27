@@ -14,6 +14,7 @@ export type Photo = { blob: Blob; url: string };
 export function PhotoPicker({
   id,
   label,
+  labelHidden = false,
   hint,
   photo,
   busy,
@@ -24,6 +25,8 @@ export function PhotoPicker({
 }: {
   id: string;
   label: string;
+  /** Keep the label for screen readers only (when a heading above already names it). */
+  labelHidden?: boolean;
   hint: string;
   photo: Photo | null;
   busy: boolean;
@@ -46,7 +49,7 @@ export function PhotoPicker({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-foreground">
+        <label htmlFor={id} className={labelHidden ? "sr-only" : "text-sm font-medium text-foreground"}>
           {label}
         </label>
         {photo && !disabled && (
