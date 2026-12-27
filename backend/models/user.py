@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
+from db.models import UserRole
+
 
 class UserRead(BaseModel):
     """Public view of a user. Never includes password_hash."""
@@ -17,4 +19,5 @@ class UserRead(BaseModel):
     has_password: bool
     google_linked: bool
     credit_balance: int
+    role: UserRole
     created_at: datetime

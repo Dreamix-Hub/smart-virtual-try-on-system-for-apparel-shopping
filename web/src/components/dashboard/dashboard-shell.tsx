@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { displayName, logout, type User } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
-import { dashboardNav, type NavItem } from "./nav";
+import { adminNav, dashboardNav, type NavItem } from "./nav";
 
 /**
  * Signed-in app frame: sidebar on wide screens, a top bar with a menu on phones.
@@ -96,7 +96,7 @@ function SidebarContent({ user, pathname }: { user: User; pathname: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <nav aria-label="Dashboard" className="flex-1 overflow-y-auto px-3 py-4 lg:py-2">
-        {dashboardNav.map((group) => (
+        {(user.role === "admin" ? [...dashboardNav, adminNav] : dashboardNav).map((group) => (
           <div key={group.label} className="mb-5 last:mb-0">
             <p className="px-3 pb-1.5 text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
               {group.label}

@@ -1,10 +1,16 @@
+import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Uuid, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, Integer, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base, TimestampMixin
+
+
+class UserRole(str, enum.Enum):
+    USER = "user"
+    ADMIN = "admin"  # can see every account and adjust credits (phase F)
 
 
 class User(TimestampMixin, Base):
@@ -15,6 +21,8 @@ class User(TimestampMixin, Base):
       add one with "forgot password".
     - email_verified_at is NULL until the address is verified (step 2.4).
     - credit_balance is the cached sum of the credit ledger (step 3.1).
+    - role is "user" or "admin" (phase F). Make the first admin with
+      `uv run python -m scripts.make_admin <email>`.
     """
 
     __tablename__ = "users"
@@ -34,6 +42,15 @@ class User(TimestampMixin, Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Running total of credit_transactions; only services/credits.py changes it.
     credit_balance: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    role: Mapped[UserRole] = mapped_column(
+        Enum(UserRole, name="user_role", values_callable=lambda e: [m.value for m in e]),
+        nullable=False,
+        server_default=text("'user'"),
+    )
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == UserRole.ADMIN
 
     @property
     def is_email_verified(self) -> bool:

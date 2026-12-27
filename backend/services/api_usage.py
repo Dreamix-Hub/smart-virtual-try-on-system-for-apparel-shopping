@@ -68,14 +68,14 @@ def period(days: int, now: datetime | None = None) -> Period:
     return Period(first, today, datetime.combine(first, time.min, tzinfo=tz))
 
 
-def _local_day(column):
+def local_day(column):
     return func.date(func.timezone(settings.usage_timezone, column))
 
 
 async def daily_usage(db: AsyncSession, user_id: uuid.UUID, p: Period, key_id: uuid.UUID | None = None) -> list[dict]:
     """One entry per day in the period: requests, errors (4xx/5xx), try-ons started over the
     API, and credits spent on them (try-ons not refunded)."""
-    req_day = _local_day(ApiRequest.created_at).label("day")
+    req_day = local_day(ApiRequest.created_at).label("day")
     req_q = select(
         req_day,
         func.count().label("requests"),
@@ -85,7 +85,7 @@ async def daily_usage(db: AsyncSession, user_id: uuid.UUID, p: Period, key_id: u
         req_q = req_q.where(ApiRequest.api_key_id == key_id)
     requests = {row.day: row for row in await db.execute(req_q.group_by(req_day))}
 
-    try_day = _local_day(TryOn.created_at).label("day")
+    try_day = local_day(TryOn.created_at).label("day")
     try_q = select(
         try_day,
         func.count().label("tryons"),
