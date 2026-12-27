@@ -9,7 +9,7 @@ export const dashboardNav: NavGroup[] = [
     label: "Try-on",
     items: [
       { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-      { label: "New try-on", href: "/dashboard/try-on", icon: Sparkles, soon: true },
+      { label: "New try-on", href: "/dashboard/try-on", icon: Sparkles },
       { label: "History", href: "/dashboard/history", icon: History, soon: true },
     ],
   },

@@ -158,6 +158,17 @@
   /* Motion */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-spin: spin 0.8s linear infinite;
+  /* A soft band sweeping down a photo while a try-on renders */
+  --animate-scan: scan 2.4s var(--ease-out-soft) infinite;
+
+  @keyframes scan {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
 }
 
 @layer base {
