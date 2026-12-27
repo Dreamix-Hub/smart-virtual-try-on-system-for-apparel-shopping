@@ -1,0 +1,356 @@
+' SENEXA: virtual try-on SaaS, work done so far (phases A, B, C, E, F; D payments not started).
+' Six diagrams in one file. Render each block at https://www.plantuml.com/plantuml or with
+' the PlantUML extension in VS Code.
+
+' =====================================================================================
+' 1. Project phases and their status
+' =====================================================================================
+@startwbs
+<style>
+wbsDiagram {
+  .done { BackgroundColor #D8EFD9 }
+  .later { BackgroundColor #F3E3C3 }
+}
+</style>
+title SENEXA: phases and status
+
+* SENEXA
+** A. Foundation <<done>>
+*** 1.1 Next.js scaffold
+*** 1.2 Design system
+*** 1.3 Landing page
+*** 1.4 Pricing, FAQ, legal
+** B. Accounts <<done>>
+*** 2.1 PostgreSQL + users
+*** 2.2 Email and password sign-in
+*** 2.3 Sign-up and log-in pages
+*** 2.4 Email verification + password reset
+*** 2.5 Google sign-in
+*** 2.6 Dashboard shell
+** C. Try-on <<done>>
+*** 3.1 Credit ledger + free credits
+*** 3.2 Try-on API (charge, refund)
+*** 3.3 Try-on page
+*** 3.4 Result page
+*** 3.5 History
+*** 3.6 Garment catalogue
+** D. Payments <<later>>
+*** 4.1 Credit packs (PKR)
+*** 4.2 Payment checkout
+*** 4.3 Payment callback
+*** 4.4 Transactions page
+** E. Developer API <<done>>
+*** 5.1 API keys
+*** 5.2 API keys page
+*** 5.3 Public /api/v1 + rate limits
+*** 5.4 Usage logs + charts
+*** 5.5 Public API docs
+** F. Admin <<done>>
+*** 6.1 Roles + accounts
+*** 6.2 Grant / remove credits
+*** 6.3 Failed try-ons (payments wait for D)
+legend right
+  green = done
+  amber = not started (skipped for now)
+endlegend
+@endwbs
+
+' =====================================================================================
+' 2. System architecture
+' =====================================================================================
+@startuml
+title SENEXA: system architecture
+skinparam componentStyle rectangle
+skinparam shadowing false
+left to right direction
+
+actor "Shopper" as shopper
+actor "Admin" as admin
+actor "Developer's server\n(online store)" as dev
+
+node "Web app (Next.js 15, React 19, Tailwind)" as web {
+  [Public site\nlanding, pricing, API docs] as site
+  [Dashboard\ntry-on, catalogue, history,\ncredits, API keys, settings] as dash
+  [Admin pages\noverview, accounts,\nfailed try-ons] as adminui
+  [/api proxy\n(same-origin rewrite)] as proxy
+}
+
+node "Backend (FastAPI, async SQLAlchemy)" as api {
+  [Auth\ncookie sessions, email, Google] as auth
+  [Try-ons\ncharge, background job, refund] as tryons
+  [Credits ledger] as credits
+  [Catalogue] as catalog
+  [API keys + /api/v1\nrate limits, usage log] as v1
+  [Admin API\naudit log] as adminapi
+}
+
+database "PostgreSQL\n(Alembic migrations)" as db
+cloud "Cloudinary\n(image storage)" as cloudinary
+node "ML service\n(virtual try-on model)" as ml
+cloud "Brevo SMTP\n(email)" as smtp
+cloud "Google\n(OAuth sign-in)" as google
+database "Redis\n(rate limits)" as redis
+
+shopper --> site
+shopper --> dash
+admin --> adminui
+dash --> proxy
+adminui --> proxy
+proxy --> auth
+proxy --> tryons
+proxy --> adminapi
+dev --> v1 : HTTPS + API key
+
+auth --> smtp : verify / reset emails
+auth --> google
+tryons --> credits
+tryons --> cloudinary : person, garment, result
+tryons --> ml : POST /api/generate
+v1 --> tryons : same try-on flow
+v1 --> redis
+auth --> redis
+auth --> db
+tryons --> db
+credits --> db
+catalog --> db
+v1 --> db
+adminapi --> db
+@enduml
+
+' =====================================================================================
+' 3. Data model
+' =====================================================================================
+@startuml
+title SENEXA: data model (PostgreSQL)
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+entity users {
+  * id : uuid
+  --
+  * email : text (unique, lower case)
+  password_hash : text (null = Google only)
+  full_name : text
+  google_sub : text (unique)
+  email_verified_at : timestamp
+  * is_active : bool
+  * role : user | admin
+  * credit_balance : int (>= 0)
+  last_login_at : timestamp
+}
+
+entity sessions {
+  * id : uuid
+  --
+  * user_id : uuid <<FK>>
+  * token_hash : sha256 (unique)
+  * expires_at : timestamp
+  user_agent, ip_address
+}
+
+entity email_tokens {
+  * id : uuid
+  --
+  * user_id : uuid <<FK>>
+  * purpose : verify_email | reset_password
+  * token_hash : sha256
+  * expires_at : timestamp
+  used_at : timestamp
+}
+
+entity credit_transactions {
+  * id : uuid
+  --
+  * user_id : uuid <<FK>>
+  * amount : int (+ / -)
+  * balance_after : int
+  * kind : signup_bonus | purchase | tryon | refund | adjustment
+  * description : text
+  reference : text
+  idempotency_key : text (unique)
+}
+
+entity tryons {
+  * id : uuid
+  --
+  * user_id : uuid <<FK>>
+  api_key_id : uuid <<FK>>
+  catalog_garment_id : uuid <<FK>>
+  * status : pending | processing | done | failed
+  * category : kurta | shalwar_kameez | waistcoat
+  person_image_url, garment_image_url
+  result_url : text
+  error_message, failure_detail
+  completed_at : timestamp
+}
+
+entity catalog_garments {
+  * id : uuid
+  --
+  * slug : text (unique)
+  * name, description
+  * category
+  image_file, uploaded_image_url
+  * is_active : bool
+  sort_order : int
+}
+
+entity api_keys {
+  * id : uuid
+  --
+  * user_id : uuid <<FK>>
+  * name : text
+  * start : "snx_live_..." (shown)
+  * key_hash : sha256
+  last_used_at, revoked_at
+}
+
+entity api_requests {
+  * id : bigint
+  --
+  * user_id : uuid <<FK>>
+  * api_key_id : uuid <<FK>>
+  * method, path (route template)
+  * status_code, duration_ms
+  * created_at (kept 90 days)
+}
+
+entity admin_actions {
+  * id : uuid
+  --
+  * admin_id : uuid <<FK>>
+  * target_user_id : uuid <<FK>>
+  * action : credits.adjust | account.disable |\n  account.enable | role.change
+  * details : jsonb
+}
+
+users ||--o{ sessions
+users ||--o{ email_tokens
+users ||--o{ credit_transactions
+users ||--o{ tryons
+users ||--o{ api_keys
+api_keys |o--o{ tryons : started with
+catalog_garments |o--o{ tryons : garment from
+api_keys ||--o{ api_requests
+users ||--o{ api_requests
+users ||--o{ admin_actions : did (admin)
+users ||--o{ admin_actions : done to
+@enduml
+
+' =====================================================================================
+' 4. A try-on on the website
+' =====================================================================================
+@startuml
+title SENEXA: a try-on on the website
+autonumber
+skinparam shadowing false
+
+actor Shopper
+participant "Web app" as web
+participant "Backend" as api
+database "PostgreSQL" as db
+participant "Cloudinary" as cdn
+participant "ML service" as ml
+
+Shopper -> web : choose photo + garment\n(catalogue or own photo)
+web -> web : crop to 3:4 portrait in the browser
+web -> api : POST /api/tryons (session cookie)
+api -> api : check signed in + verified,\nimages, limits (no credit taken yet)
+api -> db : create try-on (pending)\n+ charge 1 credit (one transaction)
+api --> web : 202 {id, status: pending}
+web -> web : open /dashboard/try-on/{id}
+
+group background job
+  api -> cdn : upload person + garment
+  api -> db : status = processing
+  api -> ml : generate(person_url, garment_url, category)
+  alt picture made
+    ml --> api : result_url
+    api -> db : status = done, result_url
+  else upload or ML failed, or timed out
+    api -> db : status = failed\n+ refund 1 credit (ledger)
+  end
+end
+
+loop every few seconds until done or failed
+  web -> api : GET /api/tryons/{id}
+  api --> web : status (+ result_url)
+end
+web --> Shopper : the result, or "credit refunded"
+@enduml
+
+' =====================================================================================
+' 5. A try-on through the developer API
+' =====================================================================================
+@startuml
+title SENEXA: a try-on through the developer API
+autonumber
+skinparam shadowing false
+
+participant "Developer's server" as dev
+participant "Usage middleware" as mw
+participant "API key check" as key
+participant "/api/v1/tryons" as v1
+database "PostgreSQL" as db
+
+dev -> mw : POST /api/v1/tryons\nAuthorization: Bearer snx_live_...
+mw -> key : (timer starts)
+key -> db : find key by SHA-256 hash,\nnot revoked, account active + verified
+alt no valid key
+  key --> dev : 401 INVALID_API_KEY (not logged)
+else over 120 requests a minute
+  key --> mw : 429 RATE_LIMITED + Retry-After
+  mw -> db : log request (key, route, 429, ms)
+  mw --> dev : 429
+else ok
+  key -> v1 : the key's account
+  v1 -> v1 : same flow as the website:\nchecks, 300 try-ons/hour, 5 at once
+  v1 -> db : create try-on (api_key_id) + charge 1 credit
+  v1 --> mw : 202 {id, status: pending}
+  mw -> db : log request (key, route, 202, ms)
+  mw --> dev : 202
+end
+
+loop until done or failed
+  dev -> mw : GET /api/v1/tryons/{id}
+  mw --> dev : status, result_url or error
+end
+note over dev, db
+  The keys page shows usage per day and per key
+  (from api_requests and tryons). Every error uses
+  {status: false, error: {code, message}}.
+end note
+@enduml
+
+' =====================================================================================
+' 6. Admin changes an account's credits
+' =====================================================================================
+@startuml
+title SENEXA: an admin adds or removes credits
+autonumber
+skinparam shadowing false
+
+actor Admin
+participant "Admin pages" as ui
+participant "Backend /api/admin" as api
+database "PostgreSQL" as db
+
+Admin -> ui : open account, enter amount + reason
+ui -> api : POST /api/admin/users/{id}/credits\n{amount, reason, request_id}
+api -> api : signed in? (401)  admin? (403 NOT_ADMIN)
+api -> db : lock the account
+alt removing more than the balance
+  api --> ui : 409 BALANCE_TOO_LOW
+else ok
+  api -> db : ledger entry "adjustment"\n(idempotent on request_id)
+  api -> db : audit log: admin, account,\namount, reason
+  api -> db : commit (both or neither)
+  api --> ui : new balance
+end
+ui --> Admin : "Added 5 credits. The balance is now 8."
+note right of db
+  The account holder sees the reason
+  in their own credit history.
+end note
+@enduml
