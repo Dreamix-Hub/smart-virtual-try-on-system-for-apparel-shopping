@@ -1,4 +1,4 @@
-import { History, KeyRound, LayoutDashboard, Settings, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import { History, KeyRound, LayoutDashboard, Settings, Shirt, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   label: string;
@@ -22,6 +22,7 @@ export const dashboardNav: NavGroup[] = [
         icon: Sparkles,
         match: (pathname) => pathname === "/dashboard/try-on",
       },
+      { label: "Catalogue", href: "/dashboard/catalog", icon: Shirt },
       {
         label: "History",
         href: "/dashboard/history",

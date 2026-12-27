@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getSession } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
-import { downloadUrl, startTryOn, type GarmentCategory, type TryOn } from "@/lib/api/tryons";
+import type { CatalogGarment } from "@/lib/api/catalog";
+import { downloadUrl, startTryOn, type GarmentCategory, type GarmentChoice, type TryOn } from "@/lib/api/tryons";
 import { PhotoError, preparePhoto } from "@/lib/photo";
-import { CategoryPicker } from "./category-picker";
+import { CategoryPicker, categoryName } from "./category-picker";
+import { GarmentSource, type GarmentSourceKind } from "./garment-source";
 import { PhotoPicker, type Photo } from "./photo-picker";
 import { TryOnDone, TryOnFailed, TryOnProgress, useTryOnPolling } from "./tryon-view";
 
@@ -24,7 +26,14 @@ type Phase =
   | { kind: "failed"; tryon: TryOn };
 
 /** The whole try-on flow on one page: choose photos, wait, see the result. */
-export function TryOnStudio() {
+export function TryOnStudio({
+  catalog,
+  initialGarmentSlug,
+}: {
+  catalog: CatalogGarment[];
+  /** ?garment=<slug> from the catalogue page: preselect that garment. */
+  initialGarmentSlug?: string;
+}) {
   const session = useSession();
   const balance = session.user?.credit_balance ?? 0;
 
@@ -32,6 +41,15 @@ export function TryOnStudio() {
   const [preparing, setPreparing] = React.useState<Record<Slot, boolean>>({ person: false, garment: false });
   const [photoErrors, setPhotoErrors] = React.useState<Partial<Record<Slot, string>>>({});
   const [category, setCategory] = React.useState<GarmentCategory | null>(null);
+  const [source, setSource] = React.useState<GarmentSourceKind>(catalog.length > 0 ? "catalog" : "upload");
+  const [catalogId, setCatalogId] = React.useState<string | null>(
+    () => catalog.find((g) => g.slug === initialGarmentSlug)?.id ?? null,
+  );
+  const catalogGarment = catalog.find((g) => g.id === catalogId) ?? null;
+  const garmentChoice: GarmentChoice | null =
+    source === "catalog"
+      ? catalogGarment && { catalogId: catalogGarment.id }
+      : photos.garment && category && { photo: photos.garment.blob, category };
   const [phase, setPhase] = React.useState<Phase>({ kind: "edit" });
   const [formError, setFormError] = React.useState<React.ReactNode>();
   const [showMissing, setShowMissing] = React.useState(false);
@@ -76,13 +94,13 @@ export function TryOnStudio() {
   async function submit(event?: React.FormEvent) {
     event?.preventDefault();
     setFormError(undefined);
-    if (!photos.person || !photos.garment || !category) {
+    if (!photos.person || !garmentChoice) {
       setShowMissing(true);
       return;
     }
     setPhase({ kind: "sending" });
     try {
-      const tryon = await startTryOn({ person: photos.person.blob, garment: photos.garment.blob, category });
+      const tryon = await startTryOn({ person: photos.person.blob, garment: garmentChoice });
       setPhase({ kind: "running", tryon, startedAt: Date.now() });
       // The address becomes this try-on's own page: refresh, share with yourself or
       // come back later and it is still there.
@@ -132,6 +150,7 @@ export function TryOnStudio() {
   function tryAnotherGarment() {
     setPhoto("garment", null);
     setCategory(null);
+    setCatalogId(null);
     setShowMissing(false);
     backToForm();
   }
@@ -140,6 +159,7 @@ export function TryOnStudio() {
     setPhoto("person", null);
     setPhoto("garment", null);
     setCategory(null);
+    setCatalogId(null);
     setShowMissing(false);
     backToForm();
   }
@@ -162,7 +182,7 @@ export function TryOnStudio() {
               <Button
                 variant="accent"
                 onClick={() => submit()}
-                disabled={balance < 1 || !photos.person || !photos.garment}
+                disabled={balance < 1 || !photos.person || !garmentChoice}
               >
                 <RotateCcw aria-hidden="true" /> Try again with the same photos
               </Button>
@@ -182,7 +202,9 @@ export function TryOnStudio() {
         <TryOnDone
           tryon={tryon}
           personSrc={photos.person?.url ?? tryon.person_image_url}
-          garmentSrc={photos.garment?.url ?? tryon.garment_image_url}
+          garmentSrc={
+            (tryon.catalog_garment_id ? catalogGarment?.image_url : photos.garment?.url) ?? tryon.garment_image_url
+          }
           headingRef={resultHeadingRef}
           actions={
             <>
@@ -215,8 +237,9 @@ export function TryOnStudio() {
   const outOfCredits = session.status === "authenticated" && balance < 1;
   const missing = {
     person: showMissing && !photos.person ? "Add a photo of yourself." : undefined,
-    garment: showMissing && !photos.garment ? "Add a photo of the garment." : undefined,
-    category: showMissing && !category,
+    garment: showMissing && source === "upload" && !photos.garment ? "Add a photo of the garment." : undefined,
+    catalog: showMissing && source === "catalog" && !catalogGarment ? "Choose a garment." : undefined,
+    category: showMissing && source === "upload" && !category,
   };
 
   return (
@@ -246,13 +269,16 @@ export function TryOnStudio() {
             onFile={(file) => handleFile("person", file)}
             onClear={() => setPhoto("person", null)}
           />
-          <PhotoPicker
-            id="garment-photo"
-            label="2. The garment"
-            hint="A product photo or the garment laid flat or on a hanger, fully in view, on a plain background."
+          <GarmentSource
+            source={source}
+            onSourceChange={setSource}
+            catalog={catalog}
+            catalogId={catalogId}
+            onCatalogChange={setCatalogId}
             photo={photos.garment}
-            busy={preparing.garment}
-            error={photoErrors.garment ?? missing.garment}
+            preparing={preparing.garment}
+            photoError={photoErrors.garment ?? missing.garment}
+            catalogError={missing.catalog}
             disabled={sending}
             onFile={(file) => handleFile("garment", file)}
             onClear={() => setPhoto("garment", null)}
@@ -260,10 +286,26 @@ export function TryOnStudio() {
         </div>
 
         <div className="flex max-w-2xl flex-col gap-6 xl:sticky xl:top-8">
-          <div>
-            <CategoryPicker value={category} onChange={setCategory} disabled={sending} />
-            {missing.category && <p className="mt-2 text-sm text-danger">Choose what kind of garment it is.</p>}
-          </div>
+          {source === "upload" ? (
+            <div>
+              <CategoryPicker value={category} onChange={setCategory} disabled={sending} />
+              {missing.category && <p className="mt-2 text-sm text-danger">Choose what kind of garment it is.</p>}
+            </div>
+          ) : (
+            <div aria-live="polite" className="rounded-xl border border-border bg-surface p-4">
+              {catalogGarment ? (
+                <>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {categoryName(catalogGarment.category)}
+                  </p>
+                  <p className="mt-1 font-display text-xl text-foreground">{catalogGarment.name}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{catalogGarment.description}</p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Choose a garment from the catalogue to try it on.</p>
+              )}
+            </div>
+          )}
 
           {formError && <FormAlert ref={errorRef}>{formError}</FormAlert>}
 

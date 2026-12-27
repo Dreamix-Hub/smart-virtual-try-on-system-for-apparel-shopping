@@ -25,8 +25,8 @@ class GarmentCategory(str, enum.Enum):
     WAISTCOAT = "waistcoat"
 
 
-def _enum(e: type[enum.Enum], name: str) -> Enum:
-    return Enum(e, name=name, values_callable=lambda members: [m.value for m in members])
+def _enum(e: type[enum.Enum], name: str, **kw) -> Enum:
+    return Enum(e, name=name, values_callable=lambda members: [m.value for m in members], **kw)
 
 
 class TryOn(TimestampMixin, Base):
@@ -42,6 +42,10 @@ class TryOn(TimestampMixin, Base):
         _enum(TryOnStatus, "tryon_status"), nullable=False, server_default=text("'pending'")
     )
     category: Mapped[GarmentCategory] = mapped_column(_enum(GarmentCategory, "garment_category"), nullable=False)
+    # Set when the garment came from the catalogue (its image is shared, never deleted here).
+    catalog_garment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("catalog_garments.id", ondelete="RESTRICT"), index=True
+    )
     person_image_url: Mapped[str | None] = mapped_column(String(1000))
     garment_image_url: Mapped[str | None] = mapped_column(String(1000))
     result_url: Mapped[str | None] = mapped_column(String(1000))

@@ -25,7 +25,14 @@ def prepare_image(content: bytes) -> bytes:
     try:
         with Image.open(BytesIO(content)) as img:
             img.load()
-            img = ImageOps.exif_transpose(img).convert("RGB")
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ("RGBA", "LA", "P"):
+                # Transparent areas (e.g. ghost-mannequin product shots) become white, not black.
+                rgba = img.convert("RGBA")
+                img = Image.new("RGB", rgba.size, "white")
+                img.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                img = img.convert("RGB")
             resized = img.resize(TARGET_SIZE, Image.Resampling.LANCZOS)
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
         raise InvalidImageFileFormatException()
