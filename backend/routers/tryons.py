@@ -1,6 +1,7 @@
 """Try-ons for signed-in, verified users (step 3.2). One credit each, refunded on failure."""
 
 import uuid
+from dataclasses import dataclass
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,23 +39,37 @@ def get_session_scope() -> tryons.SessionScope:
     return session_factory
 
 
-@router.post("", response_model=SuccessResponse[TryOnRead], status_code=status.HTTP_202_ACCEPTED)
-async def create_tryon(
-    background: BackgroundTasks,
+@dataclass(frozen=True)
+class TryOnLimits:
+    """How fast one caller may start try-ons, on top of the credit cost."""
+
+    rate_key: str  # rate-limiter bucket
+    per_hour: int
+    max_active: int
+
+
+def website_limits(user: User) -> TryOnLimits:
+    return TryOnLimits(f"tryon:user:{user.id}", TRYONS_PER_USER[0], settings.tryon_max_active_per_user)
+
+
+async def start_tryon(
+    *,
+    user: User,
     person_image: UploadFile,
-    garment_image: UploadFile | None = File(None),
-    category: GarmentCategory | None = Form(None),
-    garment_id: uuid.UUID | None = Form(None),
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-    limiter: RateLimiter = Depends(get_rate_limiter),
-    storage: ImageStorage = Depends(get_image_storage),
-    ml: MLClient = Depends(get_ml_client),
-    session_scope: tryons.SessionScope = Depends(get_session_scope),
-):
-    """Start a try-on: a photo of the person, and either a garment from the catalogue
-    (`garment_id`) or a photo of the garment with its `category`. Answers 202 straight away;
-    poll GET /api/tryons/{id} until status is done or failed."""
+    garment_image: UploadFile | None,
+    category: GarmentCategory | None,
+    garment_id: uuid.UUID | None,
+    limits: TryOnLimits,
+    db: AsyncSession,
+    limiter: RateLimiter,
+    background: BackgroundTasks,
+    storage: ImageStorage,
+    ml: MLClient,
+    session_scope: tryons.SessionScope,
+    api_key_id: uuid.UUID | None = None,
+) -> TryOn:
+    """Check the request, charge one credit and start the job: shared by the website and
+    the developer API. Raises the API's exceptions (422, 402, 404, 429)."""
     # Cheap checks first, so a bad request never costs a credit.
     if garment_id is not None and garment_image is not None:
         raise GarmentChoiceException("Choose a garment from the catalogue or upload a photo of one, not both.")
@@ -75,15 +90,17 @@ async def create_tryon(
         await run_in_threadpool(prepare_image, await read_upload(garment_image)) if garment_image is not None else None
     )
 
-    retry_after = await limiter.hit(f"tryon:user:{user.id}", *TRYONS_PER_USER)
+    retry_after = await limiter.hit(limits.rate_key, limits.per_hour, 60 * 60)
     if retry_after is not None:
         raise TooManyRequestsException(retry_after)
     await tryons.expire_stale(db, user.id)
-    if await tryons.count_active(db, user.id) >= settings.tryon_max_active_per_user:
-        raise TooManyActiveTryOnsException(settings.tryon_max_active_per_user)
+    if await tryons.count_active(db, user.id) >= limits.max_active:
+        raise TooManyActiveTryOnsException(limits.max_active)
 
     try:
-        tryon = await tryons.create(db, user, category, catalog_garment.id if catalog_garment else None)
+        tryon = await tryons.create(
+            db, user, category, catalog_garment.id if catalog_garment else None, api_key_id=api_key_id
+        )
     except InsufficientCreditsError:
         await db.rollback()
         raise InsufficientCreditsException()
@@ -91,6 +108,40 @@ async def create_tryon(
 
     background.add_task(
         tryons.run, tryon.id, person, garment, session_scope=session_scope, storage=storage, ml=ml
+    )
+    return tryon
+
+
+@router.post("", response_model=SuccessResponse[TryOnRead], status_code=status.HTTP_202_ACCEPTED)
+async def create_tryon(
+    background: BackgroundTasks,
+    person_image: UploadFile,
+    garment_image: UploadFile | None = File(None),
+    category: GarmentCategory | None = Form(None),
+    garment_id: uuid.UUID | None = Form(None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    storage: ImageStorage = Depends(get_image_storage),
+    ml: MLClient = Depends(get_ml_client),
+    session_scope: tryons.SessionScope = Depends(get_session_scope),
+):
+    """Start a try-on: a photo of the person, and either a garment from the catalogue
+    (`garment_id`) or a photo of the garment with its `category`. Answers 202 straight away;
+    poll GET /api/tryons/{id} until status is done or failed."""
+    tryon = await start_tryon(
+        user=user,
+        person_image=person_image,
+        garment_image=garment_image,
+        category=category,
+        garment_id=garment_id,
+        limits=website_limits(user),
+        db=db,
+        limiter=limiter,
+        background=background,
+        storage=storage,
+        ml=ml,
+        session_scope=session_scope,
     )
     return SuccessResponse(data=TryOnRead.model_validate(tryon))
 

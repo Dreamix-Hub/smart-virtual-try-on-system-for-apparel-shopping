@@ -28,3 +28,13 @@ class ApiKeyNotFoundException(AppException):
             code="API_KEY_NOT_FOUND",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+
+class ApiRateLimitedException(AppException):
+    def __init__(self, per_minute: int, retry_after: int) -> None:
+        super().__init__(
+            msg=f"Too many requests: this key may make {per_minute} a minute. Wait {retry_after} seconds.",
+            code="RATE_LIMITED",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+        )

@@ -63,7 +63,11 @@ Signed-in, verified users only. Each try-on costs 1 credit, taken when it starts
 | `POST /api/keys` | Signed in. `{name}` → 201 with the full `key` (`snx_live_…`), shown only this once. Up to 10 active keys (409 `TOO_MANY_API_KEYS`); 20 creations an hour. |
 | `PATCH /api/keys/{id}` | Signed in. Rename: `{name}`. |
 | `DELETE /api/keys/{id}` | Signed in. Revoke: 204, the key stops working at once. 404 `API_KEY_NOT_FOUND`. |
-| `GET /api/v1/account` | **API key**, as `Authorization: Bearer <key>` or `X-API-Key`. Checks the key: `{credit_balance, key_name}`. The session cookie does not work here. 401 `INVALID_API_KEY`. |
+| `GET /api/v1/account` | **API key**, as `Authorization: Bearer <key>` or `X-API-Key`. Checks the key: `{credit_balance, key_name}`. The session cookie does not work here. 401 `INVALID_API_KEY`. Every `/api/v1` call counts against the key's limit (`API_REQUESTS_PER_MINUTE`, default 120): 429 `RATE_LIMITED` with `Retry-After`. |
+| `GET /api/v1/catalog?category=` | API key. Catalogue garments: `id, name, description, category, image_url` (absolute). Pass `id` as `garment_id`. |
+| `POST /api/v1/tryons` | API key. Same multipart as `POST /api/tryons` (`person_image` + `garment_id`, or `garment_image` + `category`); 1 credit from the key's account, refunded on failure. 202 with `{id, status, category, garment_id, result_url, error, created_at, completed_at}`. Up to `API_TRYONS_PER_HOUR` per key (300) and `API_MAX_ACTIVE_TRYONS` running at once (5). |
+| `GET /api/v1/tryons/{id}` | API key. Poll until `status` is `done` (`result_url`) or `failed` (`error`). Other accounts' try-ons are 404. |
+| `GET /api/v1/tryons?limit=&before=` | API key. The account's try-ons (website and API), newest first, paged with `next_before`. |
 | `DELETE /api/tryons/{id}` | Deletes a finished try-on and, in the background, its three images from Cloudinary (204). Credits are untouched: the ledger keeps its entries. 409 `TRYON_IN_PROGRESS` while it is still being created; 404 if it isn't yours. |
 
 - Flow (`services/tryons.py`): the request checks the images (and fixes phone rotation, converts to RGB, resizes to 768×1024 JPEG) before any credit is taken, then creates the try-on and charges the credit in one transaction. A background task uploads both images to Cloudinary, calls the ML service (`POST {ML_SERVICE_URL}/api/generate` → `{result_url}`), and records `done` or `failed`. Any failure, including a bug, refunds the credit.
@@ -88,7 +92,7 @@ Signed-in, verified users only. Each try-on costs 1 credit, taken when it starts
 | `email_tokens` | Single-use links for email verification and password reset: SHA-256 of the token, purpose, expiry, used time. |
 | `users.google_sub` | Google's account id for users who signed in with Google (unique). |
 | `credit_transactions` | Append-only credit ledger: amount (+/−), balance after, kind (signup_bonus, purchase, tryon, refund, adjustment), idempotency key. `users.credit_balance` is the running total (never below 0). |
-| `tryons` | One row per try-on: user, status, category, person/garment/result image URLs, user-facing error and technical failure detail, created and completed times. |
+| `tryons` | One row per try-on: user, status, category, person/garment/result image URLs, user-facing error and technical failure detail, created and completed times, and `api_key_id` when it was started through the developer API (null from the website). |
 | `catalog_garments` | Garments to try on without a photo: slug, name, description, category, picture file in `catalog_images/`, the Cloudinary copy made on first use (`uploaded_image_url`), active flag, sort order. Seeded with three placeholders. `tryons.catalog_garment_id` links a try-on to it; deleting such a try-on keeps the shared picture. |
 | `api_keys` | Developer API keys: owner, name, `start` (first characters, to tell keys apart), SHA-256 of the key (the key itself is never stored), created, last used (updated at most once a minute), revoked. Revoked keys stay, for usage history. |
 | `sessions` | Signed-in browsers. Stores only a SHA-256 of the cookie token, with expiry, user agent and IP. Deleting a row logs that browser out. |

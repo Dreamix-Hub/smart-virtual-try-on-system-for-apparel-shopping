@@ -42,6 +42,10 @@ class TryOn(TimestampMixin, Base):
         _enum(TryOnStatus, "tryon_status"), nullable=False, server_default=text("'pending'")
     )
     category: Mapped[GarmentCategory] = mapped_column(_enum(GarmentCategory, "garment_category"), nullable=False)
+    # Set when the try-on was started through the developer API, with this key.
+    api_key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL"), index=True
+    )
     # Set when the garment came from the catalogue (its image is shared, never deleted here).
     catalog_garment_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("catalog_garments.id", ondelete="RESTRICT"), index=True
