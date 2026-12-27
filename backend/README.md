@@ -1,6 +1,6 @@
 # SENEXA backend
 
-FastAPI service for try-on jobs, and (from phase B) accounts, credits and API keys.
+FastAPI service for SENEXA: accounts, credits and try-ons (API keys come in phase E).
 
 ## Setup
 
@@ -48,6 +48,22 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 - Protect a route with `user: User = Depends(get_current_user)` from `core/auth.py`.
 - Behind a reverse proxy, run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy ip>` so rate limits see the real client IP.
 
+## Try-ons
+
+Signed-in, verified users only. Each try-on costs 1 credit, taken when it starts and refunded automatically if it fails.
+
+| Endpoint | What it does |
+|----------|--------------|
+| `POST /api/tryons` | Multipart: `person_image`, `garment_image` (JPEG/PNG/WebP, up to 5 MB each) and `category` (`kurta`, `shalwar_kameez`, `waistcoat`) → 202 with the try-on, `status: "pending"`. 402 `INSUFFICIENT_CREDITS`, 400 `INVALID_FILE_FORMAT` / `FILE_SIZE_IS_TOO_LARGE`, 429 `TRYONS_IN_PROGRESS` (more than `TRYON_MAX_ACTIVE_PER_USER`, default 2, still running) or `TOO_MANY_REQUESTS` (30/hour). |
+| `GET /api/tryons/{id}` | Poll this every 2–3 s until `status` is `done` (`result_url` set) or `failed` (`error_message` says the credit was refunded). Someone else's try-on is 404. |
+| `GET /api/tryons?limit=20&before=<id>` | The user's try-ons, newest first: `{items, next_before}`. |
+
+- Flow (`services/tryons.py`): the request checks the images (and fixes phone rotation, converts to RGB, resizes to 768×1024 JPEG) before any credit is taken, then creates the try-on and charges the credit in one transaction. A background task uploads both images to Cloudinary, calls the ML service (`POST {ML_SERVICE_URL}/api/generate` → `{result_url}`), and records `done` or `failed`. Any failure, including a bug, refunds the credit.
+- Status only moves forward (`pending → processing → done | failed`), enforced in SQL, so a late result can't revive a try-on that already failed and a credit is refunded at most once.
+- If the server restarts mid-job, the try-on is marked failed and refunded once it has been unfinished for `TRYON_TIMEOUT_MINUTES` (default 10). This runs whenever the user starts or views try-ons.
+- `error_message` is safe to show to the user; the technical cause is logged and kept in `tryons.failure_detail`.
+- Storage and the ML service sit behind small interfaces (`services/image_storage.py`, `services/ml_client.py`) that tests replace with fakes.
+
 ## Database
 
 - SQLAlchemy 2 (async, asyncpg) with Alembic migrations in `migrations/`.
@@ -64,6 +80,7 @@ Cookie sessions: signing up or logging in sets an httpOnly, `SameSite=Lax` cooki
 | `email_tokens` | Single-use links for email verification and password reset: SHA-256 of the token, purpose, expiry, used time. |
 | `users.google_sub` | Google's account id for users who signed in with Google (unique). |
 | `credit_transactions` | Append-only credit ledger: amount (+/−), balance after, kind (signup_bonus, purchase, tryon, refund, adjustment), idempotency key. `users.credit_balance` is the running total (never below 0). |
+| `tryons` | One row per try-on: user, status, category, person/garment/result image URLs, user-facing error and technical failure detail, created and completed times. |
 | `sessions` | Signed-in browsers. Stores only a SHA-256 of the cookie token, with expiry, user agent and IP. Deleting a row logs that browser out. |
 
 ### Changing the schema

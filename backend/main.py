@@ -12,7 +12,7 @@ from db.session import engine, get_db
 from routers.auth import router as auth_router
 from routers.credits import router as credits_router
 from routers.google_auth import router as google_auth_router
-from routers.tryon import router
+from routers.tryons import router as tryons_router
 
 
 @asynccontextmanager
@@ -46,10 +46,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(router, tags=['upload-images'], prefix='/api/try-on')
 app.include_router(auth_router, tags=['auth'], prefix='/api/auth')
 app.include_router(google_auth_router, tags=['auth'], prefix='/api/auth')
 app.include_router(credits_router, tags=['credits'], prefix='/api/credits')
+app.include_router(tryons_router, tags=['try-ons'], prefix='/api/tryons')
 
 
 @app.get('/')

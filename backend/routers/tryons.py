@@ -1,0 +1,99 @@
+"""Try-ons for signed-in, verified users (step 3.2). One credit each, refunded on failure."""
+
+import uuid
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from common import SuccessResponse
+from common.auth_exceptions import TooManyRequestsException
+from common.tryon_exceptions import (
+    InsufficientCreditsException,
+    TooManyActiveTryOnsException,
+    TryOnNotFoundException,
+)
+from config import settings
+from core.auth import get_current_user
+from db.models import GarmentCategory, TryOn, User
+from db.session import get_db, session_factory
+from models.tryons import TryOnPage, TryOnRead
+from services import tryons
+from services.credits import InsufficientCreditsError
+from services.image_processor import prepare_image, read_upload
+from services.image_storage import ImageStorage, get_image_storage
+from services.ml_client import MLClient, get_ml_client
+from services.rate_limit import RateLimiter, get_rate_limiter
+
+router = APIRouter()
+
+TRYONS_PER_USER = (30, 60 * 60)  # (limit, window seconds), on top of the credit cost
+
+
+def get_session_scope() -> tryons.SessionScope:
+    """How the background job opens database sessions (overridden in tests)."""
+    return session_factory
+
+
+@router.post("", response_model=SuccessResponse[TryOnRead], status_code=status.HTTP_202_ACCEPTED)
+async def create_tryon(
+    background: BackgroundTasks,
+    person_image: UploadFile,
+    garment_image: UploadFile,
+    category: GarmentCategory = Form(...),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    storage: ImageStorage = Depends(get_image_storage),
+    ml: MLClient = Depends(get_ml_client),
+    session_scope: tryons.SessionScope = Depends(get_session_scope),
+):
+    """Start a try-on: a photo of the person, a photo of the garment and its category.
+    Answers 202 straight away; poll GET /api/tryons/{id} until status is done or failed."""
+    # Cheap checks first, so a bad request never costs a credit.
+    if user.credit_balance < 1:
+        raise InsufficientCreditsException()
+    person = await run_in_threadpool(prepare_image, await read_upload(person_image))
+    garment = await run_in_threadpool(prepare_image, await read_upload(garment_image))
+
+    retry_after = await limiter.hit(f"tryon:user:{user.id}", *TRYONS_PER_USER)
+    if retry_after is not None:
+        raise TooManyRequestsException(retry_after)
+    await tryons.expire_stale(db, user.id)
+    if await tryons.count_active(db, user.id) >= settings.tryon_max_active_per_user:
+        raise TooManyActiveTryOnsException(settings.tryon_max_active_per_user)
+
+    try:
+        tryon = await tryons.create(db, user, category)
+    except InsufficientCreditsError:
+        await db.rollback()
+        raise InsufficientCreditsException()
+    await db.commit()
+
+    background.add_task(
+        tryons.run, tryon.id, person, garment, session_scope=session_scope, storage=storage, ml=ml
+    )
+    return SuccessResponse(data=TryOnRead.model_validate(tryon))
+
+
+@router.get("", response_model=SuccessResponse[TryOnPage])
+async def list_tryons(
+    limit: int = Query(20, ge=1, le=100),
+    before: uuid.UUID | None = None,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """The signed-in user's try-ons, newest first. Follow next_before for older ones."""
+    await tryons.expire_stale(db, user.id)
+    items, next_before = await tryons.list_for_user(db, user.id, limit=limit, before=before)
+    return SuccessResponse(data=TryOnPage(items=[TryOnRead.model_validate(t) for t in items], next_before=next_before))
+
+
+@router.get("/{tryon_id}", response_model=SuccessResponse[TryOnRead])
+async def get_tryon(tryon_id: uuid.UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """One try-on. Someone else's try-on looks the same as a missing one (404)."""
+    await tryons.expire_stale(db, user.id)
+    tryon = await db.get(TryOn, tryon_id, populate_existing=True)
+    if tryon is None or tryon.user_id != user.id:
+        raise TryOnNotFoundException()
+    return SuccessResponse(data=TryOnRead.model_validate(tryon))

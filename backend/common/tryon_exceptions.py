@@ -1,0 +1,26 @@
+from fastapi import status
+
+from core.base_exception import AppException
+
+
+class InsufficientCreditsException(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            msg="You're out of credits. Buy a credit pack to keep trying on.",
+            code="INSUFFICIENT_CREDITS",
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+        )
+
+
+class TooManyActiveTryOnsException(AppException):
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            msg=f"You already have {limit} try-ons in progress. Wait for one to finish.",
+            code="TRYONS_IN_PROGRESS",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+
+class TryOnNotFoundException(AppException):
+    def __init__(self) -> None:
+        super().__init__(msg="Try-on not found.", code="TRYON_NOT_FOUND", status_code=status.HTTP_404_NOT_FOUND)

@@ -15,7 +15,6 @@ class Settings(BaseSettings):
     REDIS_URL: SecretStr
     
     max_image_upload_size_bytes: int = 5 * 1024 * 1024  # 5MB
-    job_ttl_seconds: int = 60 * 60 * 24 # jobs TTL 24 hours
     
     ML_SERVICE_URL: str
 
@@ -43,6 +42,12 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = True  # STARTTLS on 587; set false and use port 465 for implicit TLS
     smtp_ssl: bool = False
+
+    # Try-ons. A try-on still unfinished after tryon_timeout_minutes is marked failed and
+    # refunded (covers a crashed worker or a hung ML call).
+    tryon_timeout_minutes: int = 10
+    tryon_max_active_per_user: int = 2
+    tryon_ml_timeout_seconds: float = 180.0
 
     # Free credits every account gets once, when its email is verified (1 credit = 1 try-on).
     signup_bonus_credits: int = 3

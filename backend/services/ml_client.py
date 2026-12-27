@@ -1,51 +1,45 @@
+"""Client for the ML service that renders try-ons. Overridden in tests."""
+
+from functools import lru_cache
+from typing import Protocol
+
 import httpx
+
 from config import settings
-from jobs.job_store import job_store, JobStatus
+from db.models import GarmentCategory
 
 
-async def ml_service(job_id: str, self_url: str, garment_url: str, category: str):
-    """Pass data to ML inference. Immediately sets status to PROCESSING, 
-    then updates to DONE with result_url or FAILED upon completion.
-    """
-    
-    # Immediately mark the job as PROCESSING so polling endpoints see it right away
-    job_store.update_status(job_id=job_id, status=JobStatus.PROCESSING)
-    
-    # Use non-blocking httpx AsyncClient instead of requests
-    async with httpx.AsyncClient(timeout=120.0) as client:
+class MLServiceError(Exception):
+    """The ML service failed or answered with something unusable."""
+
+
+class MLClient(Protocol):
+    async def generate(self, person_url: str, garment_url: str, category: GarmentCategory) -> str:
+        """Render the try-on and return the result image's URL."""
+        ...
+
+
+class HttpMLClient:
+    async def generate(self, person_url: str, garment_url: str, category: GarmentCategory) -> str:
         try:
-            response = await client.post(
-                url=f"{settings.ML_SERVICE_URL}/api/generate",
-                json={
-                    "self_url": self_url,
-                    "garment_url": garment_url,
-                    "category": category
-                }
-            )
-            
-            if response.status_code == 200:
-                data = response.json()
-                result_url = data.get("result_url")
-                
-                # Mark job as DONE once ML inference completes
-                job_store.update_status(
-                    job_id=job_id, 
-                    status=JobStatus.DONE, 
-                    result_url=result_url
+            async with httpx.AsyncClient(timeout=settings.tryon_ml_timeout_seconds) as client:
+                response = await client.post(
+                    f"{settings.ML_SERVICE_URL.rstrip('/')}/api/generate",
+                    json={"self_url": person_url, "garment_url": garment_url, "category": category.value},
                 )
-                return result_url
-            else:
-                job_store.update_status(
-                    job_id=job_id, 
-                    status=JobStatus.FAILED, 
-                    error=f"HTTP {response.status_code}: {response.text}"
-                )
-                return None
-                
-        except Exception as e:
-            job_store.update_status(
-                job_id=job_id, 
-                status=JobStatus.FAILED, 
-                error=str(e)
-            )
-            return None
+        except httpx.HTTPError as exc:
+            raise MLServiceError(f"request failed: {type(exc).__name__}: {exc}") from exc
+        if response.status_code != 200:
+            raise MLServiceError(f"HTTP {response.status_code}: {response.text[:500]}")
+        try:
+            result_url = response.json().get("result_url")
+        except ValueError as exc:
+            raise MLServiceError("response is not JSON") from exc
+        if not isinstance(result_url, str) or not result_url.startswith("https://"):
+            raise MLServiceError(f"unusable result_url: {result_url!r}")
+        return result_url
+
+
+@lru_cache
+def get_ml_client() -> MLClient:
+    return HttpMLClient()

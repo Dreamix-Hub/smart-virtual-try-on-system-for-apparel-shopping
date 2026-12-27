@@ -2,6 +2,7 @@
 from db.models.credit import CreditKind, CreditTransaction
 from db.models.email_token import EmailToken, EmailTokenPurpose
 from db.models.session import UserSession
+from db.models.tryon import GarmentCategory, TryOn, TryOnStatus
 from db.models.user import User
 
-__all__ = ["CreditKind", "CreditTransaction", "EmailToken", "EmailTokenPurpose", "User", "UserSession"]
+__all__ = ["CreditKind", "CreditTransaction", "EmailToken", "EmailTokenPurpose", "GarmentCategory", "TryOn", "TryOnStatus", "User", "UserSession"]
