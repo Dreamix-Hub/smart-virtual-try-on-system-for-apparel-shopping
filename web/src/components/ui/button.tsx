@@ -23,6 +23,8 @@ export const buttonVariants = cva(
           "bg-primary text-primary-foreground shadow-xs not-disabled:hover:bg-primary-hover",
         accent:
           "bg-accent text-accent-foreground shadow-xs not-disabled:hover:bg-accent-hover",
+        // Destructive confirmations only ("Delete for good"), never a first click.
+        danger: "bg-danger text-accent-foreground shadow-xs not-disabled:hover:bg-danger/90",
         secondary:
           "border border-border-strong bg-transparent text-foreground not-disabled:hover:bg-secondary",
         ghost: "text-foreground not-disabled:hover:bg-muted",

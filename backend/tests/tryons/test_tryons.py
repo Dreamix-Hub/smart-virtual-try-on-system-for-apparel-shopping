@@ -245,3 +245,63 @@ def test_prepare_image_follows_the_phone_rotation():
     # Stored landscape, displayed portrait: after rotation it fills 768x1024 without stretching.
     with Image.open(BytesIO(prepare_image(out.getvalue()))) as img:
         assert img.size == (768, 1024)
+
+
+# --- deleting ----------------------------------------------------------------------
+
+
+async def test_deleting_a_tryon_removes_it_and_its_photos(api, outbox, db_session, storage):
+    await register(api, outbox)
+    tryon_id = (await start(api)).json()["data"]["id"]
+
+    response = await api.delete(f"/api/tryons/{tryon_id}")
+    assert response.status_code == 204
+    assert (await api.get(f"/api/tryons/{tryon_id}")).status_code == 404
+    assert (await api.get("/api/tryons")).json()["data"]["items"] == []
+    assert sorted(storage.deleted) == sorted(
+        ["https://img.test/tryon/person/1.jpg", "https://img.test/tryon/garment/2.jpg", "https://img.test/result.jpg"]
+    )
+    # Credits are history: the charge stays in the ledger and the balance is unchanged.
+    user = await the_user(db_session)
+    assert user.credit_balance == 2
+    assert CreditKind.TRYON in await ledger_kinds(db_session, user.id)
+
+
+async def test_a_running_tryon_cannot_be_deleted(api, outbox, db_session, storage):
+    await register(api, outbox)
+    user = await the_user(db_session)
+    tryon = await tryons.create(db_session, user, GarmentCategory.KURTA)
+
+    response = await api.delete(f"/api/tryons/{tryon.id}")
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "TRYON_IN_PROGRESS"
+    assert await db_session.get(TryOn, tryon.id) is not None
+    assert storage.deleted == []
+
+
+async def test_you_cannot_delete_someone_elses_tryon(api, outbox, make_client, storage):
+    await register(api, outbox)
+    mine = (await start(api)).json()["data"]["id"]
+
+    other = make_client()
+    await register(other, outbox, email="bilal@example.com")
+    assert (await other.delete(f"/api/tryons/{mine}")).status_code == 404
+    assert (await api.get(f"/api/tryons/{mine}")).status_code == 200
+    assert storage.deleted == []
+
+
+async def test_signed_out_users_cannot_delete(api):
+    assert (await api.delete(f"/api/tryons/{uuid.uuid4()}")).status_code == 401
+
+
+def test_cloudinary_public_id_is_read_only_from_our_own_urls(monkeypatch):
+    from services import cloudinary_service
+
+    monkeypatch.setattr(settings, "CLOUD_NAME", "senexa")
+    parse = cloudinary_service.public_id_from_url
+    assert parse("https://res.cloudinary.com/senexa/image/upload/v1712345678/tryon/person/abc123.jpg") == (
+        "tryon/person/abc123"
+    )
+    assert parse("https://res.cloudinary.com/senexa/image/upload/tryon/results/x.png") == "tryon/results/x"
+    assert parse("https://res.cloudinary.com/someone-else/image/upload/v1/tryon/person/abc.jpg") is None
+    assert parse("https://img.test/tryon/person/1.jpg") is None

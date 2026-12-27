@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { displayName, logout, type User } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
-import { dashboardNav } from "./nav";
+import { dashboardNav, type NavItem } from "./nav";
 
 /**
  * Signed-in app frame: sidebar on wide screens, a top bar with a menu on phones.
@@ -86,8 +86,12 @@ export function DashboardShell({ initialUser, children }: { initialUser: User; c
 }
 
 function SidebarContent({ user, pathname }: { user: User; pathname: string }) {
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = ({ href, match }: NavItem) =>
+    match
+      ? match(pathname)
+      : href === "/dashboard"
+        ? pathname === href
+        : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -99,7 +103,7 @@ function SidebarContent({ user, pathname }: { user: User; pathname: string }) {
             </p>
             <ul className="flex flex-col gap-0.5">
               {group.items.map((item) => {
-                const active = isActive(item.href);
+                const active = isActive(item);
                 return (
                   <li key={item.href}>
                     <Link

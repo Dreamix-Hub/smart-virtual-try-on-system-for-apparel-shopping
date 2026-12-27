@@ -36,6 +36,18 @@ export function getTryOn(id: string) {
   return apiFetch<TryOn>(`/api/tryons/${encodeURIComponent(id)}`);
 }
 
+/** The user's try-ons, newest first. Pass `next_before` from the previous page for older ones. */
+export function listTryOns(before?: string, limit = 24) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before) params.set("before", before);
+  return apiFetch<TryOnPage>(`/api/tryons?${params}`);
+}
+
+/** Deletes a finished try-on and its photos for good. Credits are not affected. */
+export function deleteTryOn(id: string) {
+  return apiFetch<void>(`/api/tryons/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 /** A link that downloads instead of opening, for Cloudinary images; other URLs unchanged. */
 export function downloadUrl(url: string) {
   return url.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/, "$1fl_attachment/");

@@ -168,3 +168,32 @@ async def list_for_user(
     rows = list(await db.scalars(query.order_by(TryOn.created_at.desc(), TryOn.id.desc()).limit(limit + 1)))
     page = rows[:limit]
     return page, (page[-1].id if len(rows) > limit and page else None)
+
+
+class TryOnStillRunningError(Exception):
+    pass
+
+
+async def delete(db: AsyncSession, user_id: uuid.UUID, tryon_id: uuid.UUID) -> list[str] | None:
+    """Delete a finished try-on of this user (the caller commits). Returns its image URLs so
+    they can be removed from storage, or None if there is no such try-on for this user.
+    Raises TryOnStillRunningError while it is pending or processing (the job still needs
+    the row, and the credit outcome isn't settled yet)."""
+    tryon = await db.get(TryOn, tryon_id)
+    if tryon is None or tryon.user_id != user_id:
+        return None
+    if tryon.status in TryOnStatus.active():
+        raise TryOnStillRunningError()
+    urls = [u for u in (tryon.person_image_url, tryon.garment_image_url, tryon.result_url) if u]
+    await db.delete(tryon)
+    await db.flush()
+    return urls
+
+
+async def delete_images(urls: list[str], storage: ImageStorage) -> None:
+    """Background job: remove a deleted try-on's images. Failures are logged, not raised."""
+    for url in urls:
+        try:
+            await storage.delete(url)
+        except Exception:
+            logger.exception("Could not delete try-on image %s", url)
