@@ -4,9 +4,6 @@ The SaaS frontend for the virtual try-on system: marketing site, user dashboard,
 credit packs and the developer portal. Built with Next.js 15 (App Router),
 TypeScript and Tailwind CSS v4.
 
-The older static prototype lives in `../frontend/` and keeps working until the
-features here replace it.
-
 ## Requirements
 
 - Node.js 20.9 or newer; 22 LTS recommended (`.nvmrc` pins 22, so `nvm use` picks it up)
