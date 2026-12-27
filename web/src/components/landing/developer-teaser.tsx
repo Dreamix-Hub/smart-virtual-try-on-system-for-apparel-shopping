@@ -3,11 +3,12 @@ import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 
-// Illustrative request: the public v1 API is designed in phase E (5.3).
-const sample = `curl "$SENEXA_API_URL/v1/try-on" \\
+// A real request (see /developers). The address is left to the reader's own site.
+const sample = `curl "$SENEXA_API/tryons" \\
   -H "Authorization: Bearer $SENEXA_API_KEY" \\
-  -F person=@customer.jpg \\
-  -F garment=@kurta.jpg`;
+  -F person_image=@customer.jpg \\
+  -F garment_image=@kurta.jpg \\
+  -F category=kurta`;
 
 export function DeveloperTeaser() {
   return (
