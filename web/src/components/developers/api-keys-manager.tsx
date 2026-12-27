@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, Copy, KeyRound, Pencil, Plus, TriangleAlert } from "lucide-react";
 import { FormAlert } from "@/components/auth/form-alert";
+import { CodeSamples } from "@/components/developers/code-samples";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, Label } from "@/components/ui/field";
@@ -110,7 +111,7 @@ export function ApiKeysManager({ initialKeys }: { initialKeys: ApiKey[] }) {
         </section>
       </Card>
 
-      <QuickStart />
+      <CodeSamples />
     </div>
   );
 }
@@ -415,37 +416,5 @@ function KeyRow({
         </div>
       )}
     </li>
-  );
-}
-
-function QuickStart() {
-  const [origin, setOrigin] = React.useState("https://your-senexa-address");
-  React.useEffect(() => setOrigin(window.location.origin), []);
-
-  return (
-    <Card>
-      <section aria-labelledby="quick-start">
-        <CardHeader>
-          <CardTitle as="h2" id="quick-start">
-            Check your key
-          </CardTitle>
-          <CardDescription>
-            Call the API from your server with the key in the Authorization header. This call shows the credits your key
-            can spend. To start a try-on, POST a photo to /api/v1/tryons. Full docs come next.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <pre className="overflow-x-auto rounded-lg bg-primary p-4 font-mono text-sm leading-relaxed text-primary-foreground">
-            <code>{`curl ${origin}/api/v1/account \\\n  -H "Authorization: Bearer YOUR_API_KEY"`}</code>
-          </pre>
-          <p className="text-sm text-muted-foreground">
-            Answer:{" "}
-            <code className="break-all font-mono text-foreground">
-              {`{"status": true, "data": {"credit_balance": 3, "key_name": "Daraz store"}}`}
-            </code>
-          </p>
-        </CardContent>
-      </section>
-    </Card>
   );
 }
